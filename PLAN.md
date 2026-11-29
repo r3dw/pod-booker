@@ -9,6 +9,9 @@ v1 (shipped Nov 17) and its decisions, schema, RLS design and day-by-day history
 Items are listed in priority order (the visual revamp's place can move). Each database change comes with SQL tests in
 `supabase/tests/`.
 
+**Status (Nov 29):** item 3 (visual revamp) is done and live, plus the after-5 PM notice from item 9.
+Everything else below is still open; items 1, 2, 2b, 4, 6 and 7 change the database.
+
 ---
 
 ## 1. Accountability: who cancelled and why *(from the Nov 17 security review)*
@@ -31,7 +34,27 @@ and staff can cancel anything, including past bookings.
 - Notify the person: an in-app `notifications` table, shown on their next sign-in.
 - **Decide:** email as well? It needs a sender (Resend's free tier), which adds a new service.
 
-## 3. Visual revamp: phone-first, modern look
+## 2b. Staff overrides, never blind *(added Nov 29)*
+
+Today the booking limits in `create_booking` (length, upcoming bookings, how far ahead) only apply
+when a student or instructor books **for themselves**. When staff book for someone (a walk-in or
+a reservation "for" a person), none of that person's limits are checked and staff get no warning.
+Also, walk-ins don't count toward a student's "1 upcoming" limit later; only reservations do.
+Staff should be able to override most policies, but not blindly.
+
+- A staff-only check function, e.g. `booking_policy_check(p_for, p_space, p_start, p_end)`, that
+  returns which of the person's rules this booking would break (already has an upcoming booking,
+  longer than their maximum, too far ahead, finals week, …).
+- The booking and walk-in sheets call it when staff pick a person and show a warning
+  ("Alex already has a booking: Pod 215, 1:30–2:30") with an explicit **Book anyway** button.
+- `create_booking` / `staff_walkin` take `p_override boolean` (and an optional note). If the
+  booking breaks the person's rules and `p_override` isn't set, the database refuses with the list
+  of reasons, so the warning can't be skipped by calling the function directly.
+- Record overrides: who overrode which rule, when, and the note (on the booking or in
+  `booking_changes` from item 1), visible to staff in the booking details.
+- **Decide:** should walk-ins count toward a student's upcoming-booking limit?
+
+## 3. Visual revamp: phone-first, modern look *(done Nov 29, live)*
 
 Make the site more appealing and modern. It's likely used most on phones, so design for the
 phone first and let tablet and desktop grow from there. Front end only: no changes to the
@@ -112,13 +135,15 @@ taken by hand.
 
 ## 9. Smaller items
 
+- **Branded sign-in page** *(v2 if time)*: the sign-in page is Clerk's plain box on white. Give it
+  the v2 look (sand background, CLC logo on a solid light surface, serif "Pod Booker"), a short
+  line about what the app is for, and a note that only `@uchicago.edu` accounts can sign in.
+
 - **Tapping a past time does nothing.** Clicking or tapping an empty slot earlier than the
-  current time gives no response. Show a short notice instead (for example "That time has
+  current time gives no response (v2 shows past time hatched, but still no notice). Show a short notice instead (for example "That time has
   passed. Pick a later time.").
-- **After closing (5:00 PM) on a workday,** today's calendar has nothing left to book. Either
-  show a message ("We're closed for today. No more bookings are available.", with a button to
-  the next open day), or open on the next business day automatically (skipping weekends and
-  closed days). **Decide which.**
+- ~~**After closing (5:00 PM) on a workday**~~ *(done in v2: a "Closed for today" notice with a
+  button to the next open day)*.
 - Photos of Pods 206, 207 and 215: add `public/spaces/pod-2xx.jpg` and update each pod's
   `photo_url`.
 - Free-tier usage limits and alerts on Supabase, Vercel and Clerk.

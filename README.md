@@ -205,6 +205,11 @@ PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
   is for staff to create the account in Clerk → Users.
 - Supabase free projects pause after a week without activity.
 - Pods 206, 207 and 215 show the Pod 216 photo (captioned) until each has its own.
+- **Staff bookings skip the person's limits without a warning.** When staff book for someone
+  (a walk-in or a reservation for a person), that person's length, upcoming-booking and advance
+  limits aren't checked, and walk-ins don't count toward a student's one-upcoming-booking limit.
+  This lets the desk handle exceptions, but it shouldn't happen blindly: a warning with an explicit
+  override, recorded in the database, is planned (`PLAN.md`, item 2b).
 
 ## v2 (Dec 1) and next
 
