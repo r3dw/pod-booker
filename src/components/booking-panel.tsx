@@ -13,7 +13,7 @@ import {
   todayChicago,
 } from "@/lib/time";
 import type { Kind, Person, Profile, Slot, Space } from "@/lib/types";
-import { btn, btnDanger, btnPrimary, field, label } from "@/components/ui";
+import { btn, btnDanger, field, label } from "@/components/ui";
 
 const KIND_LABEL: Record<Kind, string> = {
   class: "Class",
@@ -45,7 +45,7 @@ type Props = {
 
 type Upcoming = { id: string; space_id: number; starts_at: string; ends_at: string };
 
-/** Upcoming personal reservations allowed at once (same numbers as create_booking). */
+/** Upcoming personal bookings (reservations and walk-ins) allowed at once (same numbers as create_booking). */
 const UPCOMING_LIMIT: Partial<Record<Profile["role"], number>> = { student: 1, instructor: 3 };
 
 /**
@@ -63,7 +63,7 @@ function useAtLimit(profile: Profile, supabase: SupabaseClient, nowMs: number, d
       .select("id, space_id, starts_at, ends_at")
       .eq("booked_for", profile.id)
       .eq("status", "active")
-      .eq("kind", "reservation")
+      .in("kind", ["reservation", "walkin"])
       .gt("ends_at", new Date(nowMs).toISOString())
       .order("starts_at")
       .then(({ data }) => {
@@ -333,7 +333,8 @@ function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onCh
                 <span className={label}>Type</span>
                 <select className={field} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
                   <option value="reservation">Reservation</option>
-                  <option value="walkin">Walk-in</option>
+                  {/* Walk-ins are for someone at the desk today; the database refuses later days. */}
+                  {day === todayChicago() && <option value="walkin">Walk-in</option>}
                   <option value="class">Class (one-off)</option>
                   <option value="recurring">Recurring session (one-off)</option>
                 </select>
@@ -541,78 +542,103 @@ function personLabel(p: Person | null | undefined) {
 
 // ---------------------------------------------------------------------------
 
-function Walkin({ selection, supabase, nowMs, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "walkin" }> }) {
+function Walkin({ selection, supabase, slots, nowMs, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "walkin" }> }) {
   const { space } = selection;
-  const [minutes, setMinutes] = useState(60);
+  // Starts now; ends on a half hour (at least 15 minutes away), cut short by the next booking
+  // or closing. The database rounds the end the same way.
+  const startMs = Math.floor(nowMs / 60_000) * 60_000;
+  const today = todayChicago();
+  const nowMin = minutesOf(new Date(startMs));
+  const nextStart = slots
+    .filter((b) => b.space_id === space.id && new Date(b.starts_at).getTime() > startMs)
+    .map((b) => new Date(b.starts_at).getTime())
+    .reduce((a, b) => Math.min(a, b), chicagoTime(today, CLOSE_MIN).getTime());
+  const ends: number[] = [];
+  for (let m = Math.ceil((nowMin + 15) / 30) * 30; m <= CLOSE_MIN && ends.length < 6; m += 30) {
+    const t = chicagoTime(today, m).getTime();
+    if (t > nextStart) break;
+    ends.push(m);
+  }
+  // If the next booking or closing comes before the first half hour, end there.
+  const capMin = minutesOf(new Date(nextStart));
+  if (!ends.length && capMin - nowMin >= 5) ends.push(capMin);
+  const [chosen, setEnd] = useState<number | undefined>(undefined);
+  const endMin = chosen !== undefined && ends.includes(chosen) ? chosen : (ends.find((m) => m - nowMin >= 45) ?? ends[0]);
+
   const [person, setPerson] = useState<Person | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [override, setOverride] = useState(false);
   const [overrideNote, setOverrideNote] = useState("");
-  // Approximate times for the check; the database computes the exact walk-in end.
-  const startMs = Math.floor(nowMs / 60_000) * 60_000;
-  const broken = usePolicyCheck(
-    supabase,
-    person?.id ?? null,
-    space.id,
-    new Date(startMs).toISOString(),
-    new Date(startMs + minutes * 60_000).toISOString(),
-  );
+  const endIso = endMin === undefined ? null : chicagoTime(today, endMin).toISOString();
+  const broken = usePolicyCheck(supabase, person?.id ?? null, space.id, new Date(startMs).toISOString(), endIso);
 
   async function submit() {
+    if (!endIso) return;
     setBusy(true);
     setError(null);
     const { error } = await supabase.rpc("staff_walkin", {
       p_space_id: space.id,
       p_booked_for: person?.id ?? null,
-      p_minutes: minutes,
       p_note: person ? null : note || null,
       p_override: broken.length > 0 && override,
       p_override_note: broken.length > 0 && override ? overrideNote || null : null,
+      p_until: endIso,
     });
     setBusy(false);
     if (error) return setError(error.message);
     onChanged();
   }
 
+  const short = (m: number) => formatClock(m).replace(/ (AM|PM)$/, "");
   return (
     <>
-      <PanelHeader title={`Walk-in: ${space.name}`} subtitle="Starts now. Ends early if the next booking or closing time comes first." onClose={onClose} />
-      <div className="space-y-3">
-        <div className="flex gap-2">
-          {[30, 60, 90, 120].map((m) => (
-            <button key={m} className={minutes === m ? btnPrimary : btn} onClick={() => setMinutes(m)}>
-              {formatDuration(m)}
-            </button>
-          ))}
+      <PanelHeader title={`Walk-in: ${space.name}`} subtitle={`Starts now (${formatClock(nowMin)}). Pick when it ends.`} onClose={onClose} />
+      {ends.length === 0 ? (
+        <p className="text-sm text-zinc-600">This space isn’t free long enough for a walk-in right now.</p>
+      ) : (
+        <div className="space-y-3">
+          <div>
+            <span className="pb-lab" id="until-lab">Until</span>
+            <div className="pb-chips" role="group" aria-labelledby="until-lab">
+              {ends.map((m) => (
+                <button key={m} aria-pressed={m === endMin} onClick={() => setEnd(m)} title={formatDuration(m - Math.floor(nowMin))}>
+                  {short(m)}
+                  <span className="block text-[11px] font-medium opacity-70">{formatDuration(m - Math.floor(nowMin))}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className={label}>For (optional)</span>
+            <PersonPicker supabase={supabase} value={person} onChange={setPerson} emptyLabel="Someone without an account" />
+          </div>
+          {!person && (
+            <label className="block">
+              <span className={label}>Name note (staff only, optional)</span>
+              <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+          )}
         </div>
-        <div>
-          <span className={label}>For (optional)</span>
-          <PersonPicker supabase={supabase} value={person} onChange={setPerson} emptyLabel="Someone without an account" />
-        </div>
-        {!person && (
-          <label className="block">
-            <span className={label}>Name note (staff only, optional)</span>
-            <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-        )}
-      </div>
+      )}
       <div className="mt-3">
         <OverrideBox broken={broken} confirmed={override} setConfirmed={setOverride} note={overrideNote} setNote={setOverrideNote} />
       </div>
       <ErrorText error={error} />
-      <div className="mt-5 flex justify-end gap-2">
-        <button className={btn} onClick={onClose}>
-          Cancel
+      <div className="mt-5">
+        <button className="pb-cta" disabled={busy || endMin === undefined || (broken.length > 0 && !override)} onClick={submit}>
+          {busy ? "Logging…" : endMin === undefined ? "Log walk-in" : `${broken.length ? "Log walk-in anyway" : "Log walk-in"} until ${formatClock(endMin)}`}
         </button>
-        <button className={btnPrimary} disabled={busy || (broken.length > 0 && !override)} onClick={submit} autoFocus>
-          {busy ? "Logging…" : broken.length ? "Log walk-in anyway" : "Log walk-in"}
+        <button className="pb-quiet" onClick={onClose}>
+          Not now
         </button>
       </div>
     </>
   );
 }
+
+const CLOSE_MIN = 17 * 60;
 
 // ---------------------------------------------------------------------------
 

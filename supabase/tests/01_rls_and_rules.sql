@@ -254,6 +254,12 @@ begin
                         'booking rules', 'walk-in for a student at their limit needs an override');
     perform tests.ok(public.staff_walkin(6::smallint, 't_sb', 60, null, true, 'Desk exception') is not null,
                      'staff log a walk-in (override confirmed)');
+    perform tests.ok((select extract(minute from b.ends_at at time zone 'America/Chicago') in (0, 30)
+                             or b.ends_at = (select min(x.starts_at) from public.bookings x
+                                             where x.space_id = 6 and x.status = 'active' and x.starts_at > b.starts_at)
+                      from public.bookings b where b.kind = 'walkin' and b.booked_for = 't_sb'
+                      order by b.created_at desc limit 1),
+                     'walk-in ends on the half hour (or at the next booking)');
   else
     raise notice 'skip - walk-in test (outside open hours)';
   end if;
@@ -339,6 +345,11 @@ select tests.ok(cardinality(public.booking_policy_check('t_staff', 2::smallint, 
                 'staff have no booking limits');
 select tests.fails($$select public.create_booking(5::smallint, tests.at(16), tests.at(16, 30), 'reservation', null, 't_sa')$$,
                    'booking rules', 'staff booking for a student over their limit needs an override');
+-- t_sb's only upcoming booking was made *by staff* (Pod 207, 1–2 PM on tests.day()); it must count too.
+select tests.ok((select bool_or(v ~* 'upcoming booking') from unnest(public.booking_policy_check('t_sb', 5::smallint, tests.at(16), tests.at(16, 30))) v),
+                'a booking staff made for the student counts toward their limit');
+select tests.fails($$select public.create_booking(5::smallint, tests.at(16), tests.at(16, 30), 'reservation', null, 't_sb')$$,
+                   'booking rules', 'second staff booking for the same student needs an override');
 select public.create_booking(5::smallint, tests.at(16), tests.at(16, 30), 'reservation', null, 't_sa', null, true, 'Exam week exception') as override_id \gset
 select tests.ok((select action = 'override' and reason = 'Exam week exception' and changed_by = 't_staff' and details::text ~* 'upcoming'
                  from public.booking_changes where booking_id = :'override_id'),
@@ -362,6 +373,23 @@ select tests.ok((select cancel_reason = 'Student asked to move it' from public.b
                 'the student sees why their booking was cancelled');
 select tests.fails($$select public.booking_policy_check('t_sb', 5::smallint, now(), now() + interval '1 hour')$$,
                    'Only staff', 'students cannot check other people''s rules');
+
+-- Walk-ins count toward the limit too, and are only for today.
+reset role;
+insert into public.profiles (id, email, role) values ('t_sc', 'sc@uchicago.edu', 'student');
+insert into public.bookings (space_id, starts_at, ends_at, kind, booked_for, booked_by)
+  values (5, tests.at(16), tests.at(16, 30), 'walkin', 't_sc', 't_staff');
+set local role authenticated;
+select tests.login('t_staff');
+select tests.ok((select bool_or(v ~* 'upcoming booking')
+                 from unnest(public.booking_policy_check('t_sc', 6::smallint, tests.at(9, 0, tests.nth_day(4)), tests.at(9, 30, tests.nth_day(4)))) v),
+                'a walk-in counts toward the student''s limit (staff check)');
+select tests.fails($$select public.create_booking(4::smallint, tests.at(9, 0, tests.nth_day(1)), tests.at(10, 0, tests.nth_day(1)),
+                                                   'walkin', null, 't_sc', null, true)$$,
+                   'Walk-ins are for today', 'walk-ins can''t be booked for a later day');
+select tests.login('t_sc');
+select tests.fails($$select public.create_booking(6::smallint, tests.at(9, 0, tests.nth_day(4)), tests.at(9, 30, tests.nth_day(4)))$$,
+                   'already have an upcoming', 'a student with a walk-in can''t book another');
 
 ------------------------------------------------------------------------------
 -- Realtime payload carries no names; raw constraint holds even for the owner
