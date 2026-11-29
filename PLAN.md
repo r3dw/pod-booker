@@ -159,8 +159,7 @@ taken by hand.
   passed. Pick a later time.").
 - ~~**After closing (5:00 PM) on a workday**~~ *(done in v2: a "Closed for today" notice with a
   button to the next open day)*.
-- Photos of Pods 206, 207 and 215: add `public/spaces/pod-2xx.jpg` and update each pod's
-  `photo_url`.
+- ~~Photos of Pods 206, 207 and 215~~ *(done Nov 29: each pod has its own photo)*.
 - Free-tier usage limits and alerts on Supabase, Vercel and Clerk.
 - Rename the placeholder labels in the test file ("Room A", "Pod 1") to the real room names.
 - Check that the Supabase project hasn't paused (free projects pause after a week without

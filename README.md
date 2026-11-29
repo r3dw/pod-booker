@@ -218,7 +218,6 @@ PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
 - Clerk's bot protection can block sign-ups from VPNs or public Wi-Fi. It stays on; the workaround
   is for staff to create the account in Clerk → Users.
 - Supabase free projects pause after a week without activity.
-- Pods 206, 207 and 215 show the Pod 216 photo (captioned) until each has its own.
 
 ## v2 (Dec 1) and next
 

@@ -232,9 +232,10 @@ export default function DayView({
 
   // Students see the 4 pods, instructors the pods + Room 208, staff everything.
   // (Display only; the database enforces who may book what.)
+  // In room-number order (206, 207, 208, 213, 215, 216), like the doors and the QR cards.
   const columns = useMemo(() => {
-    const own = spaces.filter((s) => s.bookable_by.includes(profile.role));
-    return [...own.filter((s) => s.kind === "room"), ...own.filter((s) => s.kind === "pod")];
+    const num = (s: Space) => Number(s.name.match(/\d+/)?.[0] ?? 0);
+    return spaces.filter((s) => s.bookable_by.includes(profile.role)).sort((x, y) => num(x) - num(y));
   }, [spaces, profile.role]);
 
   // Door QR code target: the space whose number matches, and whether this person can book it.

@@ -9,9 +9,9 @@ import type { Kind, Profile, Role, Slot, Space } from "@/lib/types";
 const SPACES: Space[] = [
   { id: 1, name: "Room 208", kind: "room", capacity: 8, bookable_by: ["instructor", "staff"], photo_url: "/spaces/room-208.jpg" },
   { id: 2, name: "Room 213", kind: "room", capacity: 8, bookable_by: ["staff"], photo_url: "/spaces/room-213.jpg" },
-  { id: 3, name: "Pod 206", kind: "pod", capacity: 5, bookable_by: ["student", "instructor", "staff"], photo_url: "/spaces/pod-216.jpg" },
-  { id: 4, name: "Pod 207", kind: "pod", capacity: 5, bookable_by: ["student", "instructor", "staff"], photo_url: "/spaces/pod-216.jpg" },
-  { id: 5, name: "Pod 215", kind: "pod", capacity: 5, bookable_by: ["student", "instructor", "staff"], photo_url: "/spaces/pod-216.jpg" },
+  { id: 3, name: "Pod 206", kind: "pod", capacity: 5, bookable_by: ["student", "instructor", "staff"], photo_url: "/spaces/pod-206.jpg" },
+  { id: 4, name: "Pod 207", kind: "pod", capacity: 5, bookable_by: ["student", "instructor", "staff"], photo_url: "/spaces/pod-207.jpg" },
+  { id: 5, name: "Pod 215", kind: "pod", capacity: 5, bookable_by: ["student", "instructor", "staff"], photo_url: "/spaces/pod-215.jpg" },
   { id: 6, name: "Pod 216", kind: "pod", capacity: 5, bookable_by: ["student", "instructor", "staff"], photo_url: "/spaces/pod-216.jpg" },
 ];
 
