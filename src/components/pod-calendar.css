@@ -138,7 +138,8 @@
 .pb .blk.free .tick { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(31,122,69,.22); pointer-events: none; }
 .pb .blk.free .t, .pb .blk.free .s, .pb .blk.free .hint { pointer-events: none; }
 .pb .blk.free .hint { font-size: 12px; font-weight: 600; color: var(--free-tx); opacity: .7; margin-top: 3px; white-space: nowrap; }
-.pb .blk.free.past { border: 0; background: none; }
+.pb .blk.free.past { border: 0; background: none; cursor: default; }
+.pb button.blk.free.past:hover, .pb button.blk.free.past:focus-visible { background: none; outline: none; }
 .pb .blk.free.nobook { padding-right: 11px; border-style: dotted; }
 .pb .blk.class { background: var(--maple-t); color: var(--maple-d); box-shadow: inset 3px 0 0 var(--maple); }
 .pb .blk.session { background: var(--sage-t); color: var(--sage-d); box-shadow: inset 3px 0 0 var(--sage); }
@@ -227,7 +228,7 @@
   .pb .col { position: relative; background: rgba(255,255,255,.82); border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.9); }
   .pb .col .dl { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
   .pb .col .dl.half { background: rgba(42,37,32,.05); }
-  .pb .col .pastzone { position: absolute; left: 0; right: 0; top: 0; background: repeating-linear-gradient(135deg, rgba(214,204,188,.35) 0 4px, rgba(214,204,188,.12) 4px 8px); }
+  .pb .col .pastzone { position: absolute; left: 0; right: 0; top: 0; cursor: default; border: 0; padding: 0; background: repeating-linear-gradient(135deg, rgba(214,204,188,.35) 0 4px, rgba(214,204,188,.12) 4px 8px); }
   .pb .slot { position: absolute; left: 4px; right: 4px; border-radius: 8px; display: flex; align-items: center; padding: 0 8px; font-size: 12px; font-weight: 600; color: rgba(23,99,58,.6); background: var(--free-t2); z-index: 2; font-variant-numeric: tabular-nums; }
   .pb .slot:hover, .pb .slot:focus-visible { background: var(--free-t); color: var(--free-tx); box-shadow: inset 0 0 0 1.5px var(--free-bd); outline: none; }
   .pb .ev { position: absolute; left: 4px; right: 4px; z-index: 2; border-radius: 10px; padding: 4px 8px; font-size: 12.5px; font-weight: 600; overflow: hidden; display: flex; flex-direction: column; gap: 1px; text-align: left; }
@@ -266,3 +267,11 @@
 .pb-sheet .pb-cta:disabled { opacity: .5; }
 .pb-sheet .pb-quiet { width: 100%; height: 44px; margin-top: 4px; color: var(--ink-2); font-weight: 600; }
 .pb-sheet .pb-fine { font-size: 12px; color: var(--ink-3); text-align: center; }
+
+/* Short notices at the bottom of the screen (outside .pb, like the dialogs). */
+.pb-toast { position: fixed; left: 50%; bottom: calc(108px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+  background: #2a2520; color: #fbf8f3; padding: 11px 18px; border-radius: 22px; font: 600 14px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 10px 30px rgba(42,37,32,.28); max-width: calc(100vw - 32px); text-align: center; animation: pb-toast-in .2s ease-out; pointer-events: none; }
+@keyframes pb-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (min-width: 1024px) { .pb-toast { bottom: 32px; } }
+@media (prefers-reduced-motion: reduce) { .pb-toast { animation: none; } }

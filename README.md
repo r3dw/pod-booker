@@ -193,7 +193,8 @@ supabase/tests/       SQL test suite
 scripts/db.sh         apply migrations / run tests / one-off SQL without printing the DB URL
 design/               v2 design explorations: rounds 1–4, briefs, contact sheets
                       (view with `node design/serve.mjs` → http://127.0.0.1:4321/design/explore4/)
-docs/                 README screenshots
+docs/                 README screenshots, door cards (room-cards/), fair demo (DEMO.md),
+                      write-ups (WRITEUP-v1.md, WRITEUP-v2.md)
 PLAN.md               v2 plan (Dec 1)
 PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
 ```

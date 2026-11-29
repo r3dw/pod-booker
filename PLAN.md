@@ -154,8 +154,8 @@ taken by hand.
   the v2 look (sand background, CLC logo on a solid light surface, serif "Pod Booker"), a short
   line about what the app is for, and a note that only `@uchicago.edu` accounts can sign in.
 
-- **Tapping a past time does nothing.** Clicking or tapping an empty slot earlier than the
-  current time gives no response (v2 shows past time hatched, but still no notice). Show a short notice instead (for example "That time has
+- ~~**Tapping a past time does nothing.**~~ *(done Nov 29: "That time has passed. Pick a later
+  time." on phone and desktop)*. Show a short notice instead (for example "That time has
   passed. Pick a later time.").
 - ~~**After closing (5:00 PM) on a workday**~~ *(done in v2: a "Closed for today" notice with a
   button to the next open day)*.

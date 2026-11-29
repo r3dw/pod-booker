@@ -85,6 +85,15 @@ export default function DayView({
   const [photoSpace, setPhotoSpace] = useState<Space | null>(null);
   const [mineOpen, setMineOpen] = useState(false);
   const [mineCount, setMineCount] = useState(0);
+  // Short notice at the bottom of the screen (e.g. tapping a time that has passed).
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showToast = useCallback((text: string) => {
+    setToast(text);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2600);
+  }, []);
+  const onPast = useCallback(() => showToast("That time has passed. Pick a later time."), [showToast]);
   const [nowState, setNow] = useState(() => Date.now());
   const now = demo?.now ?? nowState;
   const [refreshKey, setRefreshKey] = useState(0);
@@ -586,6 +595,7 @@ export default function DayView({
                     isStaff={isStaff}
                     onFree={(blk, startMin) => openFree(it.space, blk, startMin)}
                     onSlot={(slot) => openBooking(it.space, slot)}
+                    onPast={onPast}
                   />
                   {legend(false)}
                 </article>
@@ -640,7 +650,7 @@ export default function DayView({
                 ))}
               </div>
               <div className="dgrid-body" ref={measureGrid}>
-                <DeskGrid info={info} H={gridH} nowM={nowM} showNow={inHours} isStaff={isStaff} noBookReason={noBookReason} onFree={openFree} onSlot={openBooking} />
+                <DeskGrid info={info} H={gridH} nowM={nowM} showNow={inHours} isStaff={isStaff} noBookReason={noBookReason} onFree={openFree} onSlot={openBooking} onPast={onPast} />
               </div>
               {legend(true)}
             </section>
@@ -676,6 +686,12 @@ export default function DayView({
         // Mounted but hidden so the header badge knows how many upcoming bookings there are.
         <div hidden>
           <MyBookings profile={profile} spaces={spaces} supabase={supabase} ready={ready} refreshKey={refreshKey} countOnly onCount={setMineCount} onView={setDay} onChanged={() => load(day)} />
+        </div>
+      )}
+
+      {toast && (
+        <div className="pb-toast" role="status">
+          {toast}
         </div>
       )}
 
@@ -740,6 +756,7 @@ function Lane({
   isStaff,
   onFree,
   onSlot,
+  onPast,
 }: {
   info: { space: Space; blocks: Block[] };
   nowM: number;
@@ -752,6 +769,7 @@ function Lane({
   isStaff: boolean;
   onFree: (b: Block, startMin?: number) => void;
   onSlot: (s: Slot) => void;
+  onPast: () => void;
 }) {
   const L = H > 0 ? laneLayout(info.blocks, nowM, H, expanded) : null;
   const withRow = L && (L.mode === "folded" || L.mode === "expanded");
@@ -789,7 +807,7 @@ function Lane({
           {L && (L.mode === "expanded" || L.mode === "capped") && <div className="veil" style={{ height: yNow }} />}
           {lines}
           {L?.list.map((blk, i) => (
-            <LaneBlock key={i} blk={blk} nowM={nowM} isStaff={isStaff} noBookReason={noBookReason} onFree={onFree} onSlot={onSlot} space={info.space} />
+            <LaneBlock key={i} blk={blk} nowM={nowM} isStaff={isStaff} noBookReason={noBookReason} onFree={onFree} onSlot={onSlot} onPast={onPast} space={info.space} />
           ))}
           {L && showNow && <div className="now" style={{ top: yNow - 1 }} />}
         </div>
@@ -805,6 +823,7 @@ function LaneBlock({
   noBookReason,
   onFree,
   onSlot,
+  onPast,
   space,
 }: {
   blk: Block;
@@ -813,6 +832,7 @@ function LaneBlock({
   noBookReason: (b: Block) => string | null;
   onFree: (b: Block, startMin?: number) => void;
   onSlot: (s: Slot) => void;
+  onPast: () => void;
   space: Space;
 }) {
   const h = blk.h ?? 0;
@@ -820,7 +840,8 @@ function LaneBlock({
   const style = { top: (blk.y ?? 0) + 2, height: Math.max(0, h - 4) };
   if (blk.split) return <div className={`blk ${blk.k} past`} style={style} aria-hidden="true" />;
   if (blk.k === "free") {
-    if (blk.past) return <div className="blk free past" style={style} />;
+    if (blk.past)
+      return <button className="blk free past" style={style} onClick={onPast} aria-label={`${range(blk.a, blk.b)}, already past`} />;
     const why = noBookReason(blk);
     const label = blk.now ? "Free now" : "Free";
     const sub = blk.now ? `until ${formatClock(blk.b)}` : range(blk.a, blk.b);
@@ -906,6 +927,7 @@ function DeskGrid({
   noBookReason,
   onFree,
   onSlot,
+  onPast,
 }: {
   info: { space: Space; blocks: Block[] }[];
   H: number;
@@ -915,6 +937,7 @@ function DeskGrid({
   noBookReason: (b: Block) => string | null;
   onFree: (space: Space, b: Block, startMin?: number) => void;
   onSlot: (space: Space, s: Slot) => void;
+  onPast: () => void;
 }) {
   if (!areaH) return null;
   const rows = (CLOSE - OPEN) / 30;
@@ -964,7 +987,7 @@ function DeskGrid({
           });
         return (
           <div key={space.id} className="col" style={{ height: H }}>
-            <i className="pastzone" style={{ height: Y(nowM) }} />
+            {nowM > OPEN && <button className="pastzone" style={{ height: Y(nowM) }} onClick={onPast} aria-label="Earlier today, already past" tabIndex={-1} />}
             {lines}
             {cells}
             {evs}
