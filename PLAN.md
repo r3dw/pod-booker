@@ -112,6 +112,13 @@ taken by hand.
 
 ## 9. Smaller items
 
+- **Tapping a past time does nothing.** Clicking or tapping an empty slot earlier than the
+  current time gives no response. Show a short notice instead (for example "That time has
+  passed. Pick a later time.").
+- **After closing (5:00 PM) on a workday,** today's calendar has nothing left to book. Either
+  show a message ("We're closed for today. No more bookings are available.", with a button to
+  the next open day), or open on the next business day automatically (skipping weekends and
+  closed days). **Decide which.**
 - Photos of Pods 206, 207 and 215: add `public/spaces/pod-2xx.jpg` and update each pod's
   `photo_url`.
 - Free-tier usage limits and alerts on Supabase, Vercel and Clerk.

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · Now / Next</title>
+<meta name="description" content="Glanceability first: a 2×2 grid of big status cards says Free or In use, until when, and what's next, with a mini day-strip on each; tap a card for that pod's full timeline in a bottom sheet.">
+<script src="data.js"></script>
+<style>
+  :root {
+    --bg: #f3f2ee;
+    --card: #fff;
+    --ink: #1b1d22;
+    --ink-2: #6b6f78;
+    --ink-3: #a3a6ad;
+    --line: #e7e5df;
+    --free: #16824f;
+    --free-bg: #e9f6ef;
+    --busy: #b4441d;
+    --busy-bg: #fbeee8;
+    --class: #4058c8;
+    --session: #13917f;
+    --booked: #9ea1a8;
+    --mine: #ff5a3c;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+  .tn { font-variant-numeric: tabular-nums; }
+  .page { padding: 14px 16px 28px; max-width: 640px; margin: 0 auto; }
+
+  header { display: flex; align-items: center; gap: 10px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px; background: #fff; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--free); animation: p 2s infinite; }
+  @keyframes p { 50% { opacity: .3; } }
+  .brand { font-weight: 700; font-size: 15px; margin-right: auto; }
+  .av { width: 44px; height: 44px; border-radius: 50%; background: #2b2f38; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+
+  .dayrow { display: flex; align-items: center; margin: 22px 0 16px; gap: 6px; }
+  .dayrow h1 { margin: 0 auto 0 0; font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
+  .dayrow h1 small { display: block; font-size: 14px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; margin-bottom: 2px; }
+  .dayrow button { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .dayrow button svg { width: 18px; height: 18px; }
+  .dayrow .today { width: auto; border-radius: 22px; padding: 0 14px; font-weight: 600; font-size: 14px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: var(--card); border-radius: 26px; padding: 16px 16px 14px; display: flex; flex-direction: column; min-height: 228px; position: relative;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(27,29,34,.05); transition: transform .2s ease, box-shadow .2s ease; }
+  .card:active { transform: scale(.98); }
+  .card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .card .name { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .card .name b { color: var(--ink); font-size: 15px; }
+  .card .name .chev { width: 16px; height: 16px; color: var(--ink-3); }
+  .state { margin-top: 14px; font-size: 34px; font-weight: 750; letter-spacing: -.04em; line-height: 1; display: flex; align-items: center; gap: 8px; }
+  .state i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .card.free .state { color: var(--free); } .card.free .state i { background: var(--free); }
+  .card.busy .state { color: var(--busy); } .card.busy .state i { background: transparent; border: 3px solid var(--busy); }
+  .until { margin-top: 6px; font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+  .until span { color: var(--ink-2); font-weight: 500; }
+  .next { margin-top: auto; padding-top: 12px; font-size: 12.5px; color: var(--ink-2); line-height: 1.3; }
+  .next b { color: var(--ink); font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { margin-left: auto; margin-right: 2px; font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 99px; background: var(--mine); color: #fff; letter-spacing: .02em; }
+  .strip { position: relative; height: 10px; border-radius: 5px; background: var(--free-bg); margin-top: 12px; overflow: hidden; }
+  .strip .seg { position: absolute; top: 0; bottom: 0; }
+  .strip .past { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(-45deg, rgba(27,29,34,.13) 0 2px, transparent 2px 4px); background-color: #eceae5; mix-blend-mode: multiply; }
+  .strip .nowm { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); border-radius: 1px; }
+  .stripwrap { position: relative; }
+  .ticks { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--ink-3); margin-top: 4px; font-weight: 600; }
+  .seg.class { background: var(--class); } .seg.session { background: var(--session); } .seg.booked { background: var(--booked); } .seg.mine { background: var(--mine); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 16px 2px 0; font-size: 12px; color: var(--ink-2); }
+  .legend i { display: inline-block; width: 14px; height: 8px; border-radius: 4px; margin-right: 5px; vertical-align: 1px; }
+  .mybar { margin-top: 16px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 22px; padding: 12px 12px 12px 16px; }
+  .mybar .dot { width: 40px; height: 40px; border-radius: 12px; background: var(--mine); display: grid; place-items: center; color: #fff; flex: none; }
+  .mybar .dot svg { width: 18px; height: 18px; }
+  .mybar div { flex: 1; font-size: 13px; color: var(--ink-2); line-height: 1.3; }
+  .mybar div b { display: block; color: var(--ink); font-size: 15px; }
+  .mybar button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--ink); color: #fff; font-weight: 600; font-size: 13px; }
+
+  /* ---------- timeline (sheet + desktop cards) ---------- */
+  .tl { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: repeat(17, var(--r, 40px)); column-gap: 10px; position: relative; }
+  .tl .t { grid-column: 1; font-size: 12px; color: var(--ink-2); font-weight: 600; padding-top: 2px; }
+  .tl .t.half { color: var(--ink-3); font-weight: 500; }
+  .tl .t.past { color: var(--ink-3); }
+  .tl .blk { grid-column: 2; margin: 2px 0; border-radius: 12px; padding: 7px 10px; font-size: 13px; overflow: hidden; line-height: 1.25; }
+  .tl .blk b { display: block; font-weight: 650; }
+  .tl .blk span { font-size: 11.5px; opacity: .85; }
+  .tl .blk.class { background: #e8ecfb; color: #2b3e9e; box-shadow: inset 3px 0 0 var(--class); }
+  .tl .blk.session { background: #e3f4f1; color: #0d6e60; box-shadow: inset 3px 0 0 var(--session); }
+  .tl .blk.booked { background: #f0f0ee; color: #555960; background-image: repeating-linear-gradient(-45deg, rgba(0,0,0,.035) 0 5px, transparent 5px 10px); }
+  .tl .blk.mine { background: var(--mine); color: #fff; box-shadow: 0 6px 16px rgba(255,90,60,.3); }
+  .tl .blk.was { opacity: .5; }
+  .tl .open { grid-column: 2; margin: 2px 0; border-radius: 12px; border: 1.5px dashed #cfd6cf; color: var(--free); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; padding: 0 10px; min-height: 36px; }
+  .tl .open svg { width: 14px; height: 14px; }
+  .tl .open:hover, .tl .open:focus-visible { background: var(--free-bg); border-color: var(--free); outline: none; }
+  .tl .open.sel { background: var(--free); color: #fff; border-style: solid; border-color: var(--free); }
+  .tl .gone { grid-column: 2; margin: 2px 0; border-radius: 12px; background: repeating-linear-gradient(-45deg, #f1f0ec 0 4px, #f8f7f4 4px 8px); }
+  .tl .nowl { position: absolute; left: 52px; right: 0; height: 0; border-top: 2px solid var(--ink); z-index: 2; pointer-events: none; }
+  .tl .nowl::before { content: "Now"; position: absolute; left: -52px; top: -9px; font-size: 10.5px; font-weight: 700; background: var(--ink); color: #fff; padding: 2px 6px; border-radius: 6px; }
+
+  .scrim { position: fixed; inset: 0; background: rgba(20,22,26,.35); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 30; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 88vh; background: #fff; border-radius: 28px 28px 0 0; z-index: 31; display: flex; flex-direction: column;
+    transform: translateY(calc(100% + 60px)); transition: transform .35s cubic-bezier(.2,.9,.2,1); box-shadow: 0 -10px 40px rgba(0,0,0,.15); max-width: 640px; margin: 0 auto; }
+  .sheet.open { transform: none; }
+  .sheet.open + .scrim, .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet .grab { width: 40px; height: 5px; background: #ddd; border-radius: 3px; margin: 10px auto 0; }
+  .sheet .hd { display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px; border-bottom: 1px solid var(--line); }
+  .sheet .hd img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; }
+  .sheet .hd h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+  .sheet .hd p { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
+  .sheet .hd .x { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; }
+  .sheet .bd { overflow-y: auto; padding: 14px 18px; }
+  .sheet .ft { padding: 12px 18px 20px; border-top: 1px solid var(--line); }
+  .sheet .ft button { width: 100%; min-height: 52px; border-radius: 16px; background: var(--ink); color: #fff; font-weight: 700; font-size: 16px; text-align: center; }
+  .sheet .ft button:disabled { background: #c9cbd0; }
+
+  .room-only { display: none; }
+  .card .tlwrap { display: none; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  @media (min-width: 700px) and (max-width: 1023px) {
+    .page { max-width: 760px; }
+  }
+  @media (min-width: 1024px) {
+    .page { max-width: 1440px; padding: 18px 28px 30px; }
+    .dayrow { margin: 4px 0 12px; }
+    .dayrow h1 { font-size: 24px; }
+    .grid { grid-template-columns: repeat(6, 1fr); gap: 14px; }
+    .room-only { display: flex; }
+    .card { min-height: 0; cursor: default; padding: 14px 14px 12px; }
+    .card:active { transform: none; }
+    .card .name .chev { display: none; }
+    .state { font-size: 28px; margin-top: 10px; }
+    .until { font-size: 17px; }
+    .next { margin-top: 8px; padding-top: 0; }
+    .next { min-height: 68px; }
+    .page > header { margin-bottom: -6px; }
+    .card .tlwrap { display: block; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+    .card .tl { --r: 25px; grid-template-columns: 34px 1fr; column-gap: 6px; }
+    .card .tl .t { font-size: 10.5px; }
+    .card .tl .blk { padding: 4px 7px; font-size: 11.5px; border-radius: 8px; }
+    .card .tl .blk span { font-size: 10px; }
+    .card .tl .open { min-height: 0; font-size: 11px; border-radius: 8px; padding: 0 7px; }
+    .card .tl .gone { border-radius: 8px; }
+    .card .tl .nowl { left: 34px; }
+    .card .tl .nowl::before { left: -37px; width: 34px; box-sizing: border-box; text-align: center; font-size: 9px; padding: 1px 0; }
+    .strip, .ticks { display: none; }
+    .bottomrow { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 20px; }
+    .legend { margin: 14px 2px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <span class="brand">Pod Booker</span>
+    <span class="live"><i></i>Live</span>
+    <span class="av" id="av" title="Alex Kim">AK</span>
+  </header>
+  <div class="dayrow">
+    <h1 id="day"></h1>
+    <button aria-label="Previous day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="today">Today</button>
+    <button aria-label="Next day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="bottomrow">
+    <div class="legend">
+      <span><i style="background:var(--class)"></i>Class</span>
+      <span><i style="background:var(--session)"></i>Session</span>
+      <span><i style="background:var(--booked)"></i>Booked</span>
+      <span><i style="background:var(--mine)"></i>Yours</span>
+      <span><i style="background:var(--free-bg);border:1px solid #bfe0cc"></i>Free</span>
+      <span><i style="background:repeating-linear-gradient(-45deg,#bbb 0 2px,#eee 2px 4px)"></i>Past</span>
+    </div>
+    <div class="mybar" id="mybar"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">
+  <div class="grab"></div>
+  <div class="hd"><img id="simg" alt=""><div><h2 id="sh"></h2><p id="sp"></p></div>
+    <button class="x" id="sx" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="bd" id="sbd"></div>
+  <div class="ft"><button id="sbook" disabled>Pick a free time</button></div>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<script>
+(function () {
+  const P = window.POD;
+  const kindOf = (b) => b.mine ? "mine" : b.kind === "class" ? "class" : b.kind === "recurring" ? "session" : "booked";
+  const split = (t) => { const m = t.match(/^(.*?) \((.*)\)$/); return m ? [m[1], m[2]] : [t, ""]; };
+  const short = (b) => b.mine ? "Your booking" : split(b.title)[0];
+  const plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>';
+  const star = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+  const [dow, md] = P.day.split(", ");
+  document.getElementById("day").innerHTML = `<small>${dow} · Today</small>${md}`;
+  document.getElementById("av").textContent = P.user.initials;
+
+  const mq = window.matchMedia("(min-width:1024px)");
+  const pct = (m) => ((m - P.OPEN) / (P.CLOSE - P.OPEN) * 100).toFixed(2) + "%";
+
+  function timeline(s) {
+    let h = "";
+    const list = P.forSpace(s.id);
+    for (let i = 0, t = P.OPEN; t < P.CLOSE; t += 30, i++) {
+      h += `<div class="t tn ${t % 60 ? "half" : ""} ${t + 30 <= P.NOW ? "past" : ""}" style="grid-row:${i + 1}">${P.fmt(t, true)}</div>`;
+    }
+    for (const b of list) {
+      const k = kindOf(b), r0 = (b.start - P.OPEN) / 30 + 1, n = (b.end - b.start) / 30;
+      const [a, d] = split(b.title);
+      h += `<div class="blk ${k}${b.end <= P.NOW ? " was" : ""}" style="grid-row:${r0} / span ${n}"><b>${b.mine ? "★ Your booking" : a}</b>${n >= 2 ? `<span class="tn">${d ? d + " · " : ""}${P.range(b.start, b.end)}</span>` : ""}</div>`;
+    }
+    for (const sl of P.slots(s.id)) {
+      if (sl.booking) continue;
+      const r = (sl.start - P.OPEN) / 30 + 1;
+      if (sl.start < P.NOW) h += `<div class="gone" style="grid-row:${r}" aria-hidden="true"></div>`;
+      else h += `<button class="open tn" style="grid-row:${r}" data-s="${s.id}" data-t="${sl.start}">${plus}Free ${P.fmt(sl.start, true)}</button>`;
+    }
+    h += `<div class="nowl" style="top:calc(var(--r, 40px) * ${(P.NOW - P.OPEN) / 30})"></div>`;
+    return `<div class="tl">${h}</div>`;
+  }
+
+  function card(s) {
+    const st = P.status(s.id);
+    const list = P.forSpace(s.id);
+    const next = st.busy ? list.find((b) => b.start >= st.until) : list.find((b) => b.start > P.NOW);
+    const mine = list.find((b) => b.mine && b.end > P.NOW);
+    let strip = `<div class="past" style="width:${pct(P.NOW)}"></div>`;
+    for (const b of list) strip += `<div class="seg ${kindOf(b)}" style="left:${pct(b.start)};width:calc(${pct(b.end)} - ${pct(b.start)})"></div>`;
+    strip += `<div class="past" style="width:${pct(P.NOW)};background-color:transparent"></div><div class="nowm" style="left:${pct(P.NOW)}"></div>`;
+    const curName = st.busy ? (st.booking.kind === "class" || st.booking.kind === "recurring" ? split(st.booking.title)[0] : "Booked") : "";
+    const nextLine = next ? `<b>${short(next)}</b>at <span class="tn">${P.fmt(next.start)}</span>` : `<b>Nothing else today</b>Open until 5:00`;
+    const desk = mq.matches;
+    return `<div class="card ${st.busy ? "busy" : "free"}${s.kind === "room" ? " room-only" : ""}" data-s="${s.id}" ${desk ? "" : 'role="button" tabindex="0"'} aria-label="${s.name}, ${st.busy ? "in use" : "free"} until ${P.fmt(st.until)}. Open timeline">
+      <span class="name"><span><b>${s.name}</b></span>${mine ? `<span class="tag">★ Yours ${P.fmt(mine.start, true)}</span>` : ""}<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+      <span class="state"><i></i>${st.busy ? "In use" : "Free"}</span>
+      <span class="until tn"><span>until</span> ${P.fmt(st.until, true)}</span>
+      <span class="next">${st.busy ? `<b style="font-weight:500;color:var(--ink-2)">${curName} now</b>` : ""}Next: ${nextLine}</span>
+      <span class="stripwrap"><span class="strip" style="display:block">${strip}</span><span class="ticks"><span>8:30</span><span>12</span><span>5:00</span></span></span>
+      ${desk ? `<span class="tlwrap">${timeline(s)}</span>` : ""}
+    </div>`;
+  }
+
+  const grid = document.getElementById("grid");
+  function render() { grid.innerHTML = (mq.matches ? P.spaces : P.pods).map(card).join(""); }
+  render(); mq.addEventListener("change", render);
+
+  const mine = P.bookings.find((b) => b.mine);
+  document.getElementById("mybar").innerHTML = `<span class="dot">${star}</span><div><b>${P.spaces.find((s) => s.id === mine.space).name} · <span class="tn">${P.range(mine.start, mine.end)}</span></b>Your next booking, today</div><button>My bookings</button>`;
+
+  // sheet
+  const sheet = document.getElementById("sheet"), scrim = document.getElementById("scrim"), sbook = document.getElementById("sbook");
+  let pick = null;
+  function openSheet(id) {
+    const s = P.spaces.find((x) => x.id === id), st = P.status(id);
+    document.getElementById("simg").src = s.photo;
+    document.getElementById("sh").textContent = s.name;
+    document.getElementById("sp").textContent = `${s.capacity} seats · ${st.busy ? "In use" : "Free"} until ${P.fmt(st.until)}`;
+    document.getElementById("sbd").innerHTML = timeline(s);
+    pick = null; sbook.disabled = true; sbook.textContent = "Pick a free time";
+    sheet.classList.add("open"); scrim.classList.add("on");
+    const nowl = sheet.querySelector(".nowl"); document.getElementById("sbd").scrollTop = Math.max(0, nowl.offsetTop - 80);
+  }
+  function close() { sheet.classList.remove("open"); scrim.classList.remove("on"); }
+  grid.addEventListener("click", (e) => {
+    if (mq.matches) {
+      const o = e.target.closest(".open"); if (!o) return;
+      grid.querySelectorAll(".open.sel").forEach((x) => x.classList.remove("sel")); o.classList.add("sel");
+      openSheet(+o.dataset.s); selectIn(+o.dataset.t); return;
+    }
+    const c = e.target.closest(".card"); if (c) openSheet(+c.dataset.s);
+  });
+  grid.addEventListener("keydown", (e) => { if (!mq.matches && (e.key === "Enter" || e.key === " ")) { const c = e.target.closest(".card"); if (c) { e.preventDefault(); openSheet(+c.dataset.s); } } });
+  function selectIn(t) {
+    const b = sheet.querySelector(`.open[data-t="${t}"]`); if (!b) return;
+    sheet.querySelectorAll(".open.sel").forEach((x) => x.classList.remove("sel")); b.classList.add("sel");
+    const id = +b.dataset.s, nxt = P.forSpace(id).find((x) => x.start > t), end = Math.min(t + 60, nxt ? nxt.start : P.CLOSE);
+    pick = { id, t, end }; sbook.disabled = false; sbook.textContent = `Book ${P.range(t, end)}`;
+  }
+  document.getElementById("sbd").addEventListener("click", (e) => { const b = e.target.closest(".open"); if (b) selectIn(+b.dataset.t); });
+  sbook.addEventListener("click", () => { sbook.textContent = "Booked ✓ (mock)"; setTimeout(close, 700); });
+  scrim.addEventListener("click", close);
+  document.getElementById("sx").addEventListener("click", close);
+  document.addEventListener("keydown", (e) => e.key === "Escape" && close());
+})();
+</script>
+</body>
+</html>

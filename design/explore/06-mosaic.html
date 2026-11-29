@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>06 · Mosaic</title>
+<meta name="description" content="The day as a bright mosaic of half-hour tiles, one column per pod; bookings fuse into rounded pills and free tiles are tappable.">
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --ink: #1b1a22;
+    --muted: #6b6878;
+    --tile: #ffffff;
+    --tile-line: #e7e3da;
+    --class: #6c4cf5;
+    --recurring: #0f9e8a;
+    --booked: #ff6b4a;
+    --mine: #ffc21a;
+    --gap: 4px;
+    --row: 32px;
+    --timecol: 40px;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  .app { max-width: 560px; margin: 0 auto; padding: 12px 14px 96px; }
+
+  /* top bar */
+  .top { display: flex; align-items: center; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: -0.02em; font-size: 17px; }
+  .logo { width: 26px; height: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .logo i { border-radius: 4px; }
+  .logo i:nth-child(1) { background: var(--class); }
+  .logo i:nth-child(2) { background: var(--booked); }
+  .logo i:nth-child(3) { background: var(--recurring); }
+  .logo i:nth-child(4) { background: var(--mine); }
+  .live { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0b7a3b; background: #dff5e6; padding: 5px 9px; border-radius: 99px; }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #18a957; box-shadow: 0 0 0 0 rgba(24,169,87,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(24,169,87,.55); } 70% { box-shadow: 0 0 0 7px rgba(24,169,87,0); } 100% { box-shadow: 0 0 0 0 rgba(24,169,87,0); } }
+  .avatar { width: 44px; height: 44px; border-radius: 14px; border: 0; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+  .dayrow { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; }
+  .dayrow h1 { font-size: 22px; line-height: 1.1; margin: 0; letter-spacing: -0.03em; flex: 1; }
+  .dayrow h1 small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-bottom: 2px; }
+  .nav { width: 44px; height: 44px; border-radius: 14px; border: 0; background: #fff; box-shadow: inset 0 0 0 1.5px var(--tile-line); cursor: pointer; display: grid; place-items: center; }
+  .today { height: 44px; padding: 0 12px; border-radius: 14px; border: 0; background: #fff; box-shadow: inset 0 0 0 1.5px var(--tile-line); font-weight: 700; font-size: 13px; cursor: pointer; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: var(--muted); font-weight: 600; margin: 0 0 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend b { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+
+  /* the mosaic */
+  .mosaic { position: relative; display: grid; grid-template-columns: var(--timecol) repeat(var(--cols), 1fr); grid-auto-rows: var(--row); gap: var(--gap); }
+  .head { grid-row: 1; height: var(--row); display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: 800; font-size: 13px; letter-spacing: -0.01em; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--tile-line); line-height: 1.05; }
+  .head small { font-size: 9.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .head.room small { color: #a2531d; }
+  .time { grid-column: 1; font-size: 10.5px; font-weight: 700; color: var(--muted); text-align: right; padding-right: 4px; transform: translateY(-6px); font-variant-numeric: tabular-nums; }
+  .time.half { color: transparent; }
+  .tile { border: 0; padding: 0; border-radius: 8px; background: var(--tile); box-shadow: inset 0 0 0 1.5px var(--tile-line); cursor: pointer; position: relative; transition: transform .12s ease, background .12s ease; }
+  .tile::after { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; font-weight: 500; color: #b9b3a6; opacity: 0; transition: opacity .12s; }
+  .tile:hover::after, .tile:focus-visible::after { opacity: 1; }
+  .tile:hover { background: #fffdf6; }
+  .tile:active { transform: scale(.94); }
+  .tile.sel { background: #1b1a22; box-shadow: none; }
+  .tile.sel::after { opacity: 1; color: #fff; }
+  .tile.past { background: repeating-linear-gradient(-45deg, #efece5 0 4px, #e9e5dc 4px 8px); box-shadow: none; cursor: default; }
+  .tile.past::after { display: none; }
+  .tile.off { background: #efece5; box-shadow: none; cursor: default; }
+  .tile.off::after { content: "–"; opacity: .6; }
+
+  .pill { border-radius: 12px; padding: 6px 7px; color: #fff; overflow: hidden; display: flex; flex-direction: column; gap: 1px; position: relative; cursor: pointer; border: 0; text-align: left; font-size: 11px; line-height: 1.2; }
+  .pill .ttl { font-weight: 800; font-size: 11.5px; letter-spacing: -0.01em; }
+  .pill .sub { opacity: .9; font-weight: 600; font-size: 10px; }
+  .pill .tm { font-weight: 600; font-size: 10px; opacity: .85; margin-top: auto; font-variant-numeric: tabular-nums; }
+  .pill.class { background: var(--class); }
+  .pill.recurring { background: var(--recurring); }
+  .pill.booked { background: var(--booked); background-image: radial-gradient(rgba(255,255,255,.22) 1.2px, transparent 1.3px); background-size: 7px 7px; }
+  .pill.mine { background: var(--mine); color: var(--ink); box-shadow: 0 0 0 2.5px var(--ink); }
+  .pill.mine .star { position: absolute; top: 5px; right: 5px; }
+  .pill.past { filter: saturate(.55); opacity: .5; }
+  .pill .ico { display: inline-flex; align-items: center; gap: 3px; }
+
+  .nowline { position: absolute; left: calc(var(--timecol) - 6px); right: -4px; height: 0; border-top: 2.5px solid var(--ink); z-index: 3; pointer-events: none; }
+  .nowline::before { content: attr(data-t); position: absolute; left: calc(-1 * var(--timecol) + 4px); top: -10px; background: var(--ink); color: #fff; font-size: 10px; font-weight: 800; padding: 3px 5px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+
+  /* bottom bar */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(246,244,239,.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--tile-line); display: flex; gap: 10px; justify-content: center; z-index: 10; }
+  .bar .inner { max-width: 532px; width: 100%; display: flex; gap: 10px; }
+  .mybtn { flex: 1; height: 48px; border-radius: 16px; border: 0; background: #fff; box-shadow: inset 0 0 0 1.5px var(--tile-line); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-size: 14px; }
+  .mybtn .chip { background: var(--mine); border-radius: 8px; padding: 2px 7px; font-size: 12px; font-weight: 800; }
+  .quick { flex: 1.2; height: 48px; border-radius: 16px; border: 0; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+  /* sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(27,26,34,.28); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  .sheet { position: fixed; left: 50%; bottom: 0; width: min(100%, 440px); transform: translate(-50%, 110%); background: #fff; border-radius: 24px 24px 0 0; padding: 10px 18px calc(20px + env(safe-area-inset-bottom)); z-index: 21; transition: transform .28s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -10px 40px rgba(0,0,0,.12); }
+  .open .scrim { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: translate(-50%, 0); }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: #dcd8cf; margin: 0 auto 12px; }
+  .sheet h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+  .sheet p { margin: 4px 0 14px; color: var(--muted); font-size: 13.5px; }
+  .lens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .len { height: 56px; border-radius: 14px; border: 0; background: #f2efe8; font-weight: 800; font-size: 15px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .len small { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+  .len[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .len[aria-pressed="true"] small { color: #cfcbd8; }
+  .len:disabled { opacity: .35; cursor: not-allowed; }
+  .confirm { margin-top: 14px; width: 100%; height: 52px; border: 0; border-radius: 16px; background: var(--mine); font-weight: 800; font-size: 15px; cursor: pointer; box-shadow: inset 0 0 0 2px var(--ink); }
+  .note { font-size: 11.5px; color: var(--muted); margin-top: 10px; text-align: center; }
+
+  /* side panel, desktop only */
+  .side { display: none; }
+
+  @media (min-width: 640px) {
+    :root { --row: 34px; --gap: 5px; --timecol: 48px; }
+    .app { max-width: 760px; }
+  }
+  @media (min-width: 1024px) {
+    :root { --row: 33px; --gap: 5px; --timecol: 54px; }
+    .app { max-width: 1380px; padding: 20px 32px 40px; display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: start; }
+    .main { min-width: 0; }
+    .dayrow h1 { font-size: 30px; }
+    .bar { display: none; }
+    .side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 20px; }
+    .card { background: #fff; border-radius: 20px; padding: 16px; box-shadow: inset 0 0 0 1.5px var(--tile-line); }
+    .card h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .pill .ttl { font-size: 13px; }
+    .pill .sub, .pill .tm { font-size: 11px; }
+    .head { font-size: 15px; }
+    .now-list { display: grid; gap: 8px; }
+    .now-item { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+    .now-item .dot { width: 14px; height: 14px; border-radius: 5px; flex: none; }
+    .now-item b { font-weight: 800; width: 72px; }
+    .now-item span { color: var(--muted); }
+    .mine-card { background: var(--mine); box-shadow: inset 0 0 0 2px var(--ink); }
+    .mine-card h3 { color: var(--ink); }
+    .mine-card .big { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .side .legend { flex-direction: column; gap: 8px; margin: 0; font-size: 13px; }
+    .main .legend { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <header class="top">
+      <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Pod Booker</div>
+      <span class="live" title="Updates live">Live</span>
+      <button class="avatar" id="avatar" aria-label="Account"></button>
+    </header>
+    <div class="dayrow">
+      <button class="nav" aria-label="Previous day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="day"></h1>
+      <button class="today">Today</button>
+      <button class="nav" aria-label="Next day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="mosaic" id="mosaic"></div>
+  </div>
+  <aside class="side" id="side"></aside>
+</div>
+
+<nav class="bar">
+  <div class="inner">
+    <button class="mybtn" id="mybtn">My bookings <span class="chip">1</span></button>
+    <button class="quick" id="quick">Book next free</button>
+  </div>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+  <div class="grab"></div>
+  <h2 id="sh-t"></h2>
+  <p id="sh-p"></p>
+  <div class="lens" id="lens"></div>
+  <button class="confirm" id="confirm">Book</button>
+  <div class="note">Students: up to 2 hours, one upcoming booking.</div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.POD;
+  const $ = (id) => document.getElementById(id);
+  const desk = matchMedia("(min-width: 1024px)");
+  let sel = null; // {space, start}
+  let len = 60;
+
+  $("avatar").textContent = P.user.initials;
+  const setDay = () => $("day").innerHTML = `<small>Today · ${desk.matches ? "All 6 spaces" : "4 pods"}</small>${P.day}`;
+
+  const star = '<svg class="star" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>';
+  const kindOf = (b) => b.mine ? "mine" : b.kind === "class" ? "class" : b.kind === "recurring" ? "recurring" : "booked";
+  function split(title) {
+    const m = title.match(/^(\S+ \d+)\s*\((.*)\)$/);
+    if (m) { const parts = m[2].split(",").map((s) => s.trim()); return [m[1], parts.reverse().join(" · ")]; }
+    return [title, ""];
+  }
+
+  const legendHTML = [
+    ["var(--class)", "Class"], ["var(--recurring)", "Session"], ["var(--booked)", "Booked"],
+    ["var(--mine)", "Yours ★"], ["#fff; box-shadow: inset 0 0 0 1.5px var(--tile-line)", "Free (+)"],
+    ["repeating-linear-gradient(-45deg,#efece5 0 3px,#ddd8cd 3px 6px)", "Past"],
+  ].map(([c, l]) => `<span><b style="background:${c}"></b>${l}</span>`).join("");
+  $("legend").innerHTML = legendHTML;
+
+  function render() {
+    setDay();
+    const spaces = desk.matches ? P.spaces : P.pods;
+    const m = $("mosaic");
+    m.style.setProperty("--cols", spaces.length);
+    let h = `<div style="grid-row:1;grid-column:1"></div>`;
+    spaces.forEach((s, i) => {
+      h += `<div class="head ${s.kind}" style="grid-column:${i + 2}"><small>${s.kind === "room" ? "Room" : "Pod"}</small>${s.short}</div>`;
+    });
+    const rows = (P.CLOSE - P.OPEN) / 30;
+    for (let r = 0; r < rows; r++) {
+      const t = P.OPEN + r * 30;
+      const nearNow = Math.abs(t - P.NOW) < 20;
+      h += `<div class="time ${t % 60 || nearNow ? "half" : ""}" style="grid-row:${r + 2}">${t % 60 ? "" : P.fmt(t, true)}</div>`;
+    }
+    spaces.forEach((s, i) => {
+      const col = i + 2;
+      const canBook = desk.matches ? true : s.studentCanBook;
+      P.slots(s.id).forEach((sl, r) => {
+        if (sl.booking) return;
+        const isSel = sel && sel.space === s.id && sel.start <= sl.start && sl.start < sel.start + len;
+        const cls = sl.past ? "past" : !canBook ? "off" : isSel ? "sel" : "";
+        const label = `${s.name}, ${P.fmt(sl.start)} ${sl.past ? "(past)" : "free"}`;
+        h += `<button class="tile ${cls}" style="grid-column:${col};grid-row:${r + 2}" data-s="${s.id}" data-t="${sl.start}" aria-label="${label}" ${sl.past ? "disabled" : ""}></button>`;
+      });
+      P.forSpace(s.id).forEach((b) => {
+        const r0 = (b.start - P.OPEN) / 30 + 2, span = (b.end - b.start) / 30;
+        const k = kindOf(b);
+        const [ttl, sub] = split(b.title);
+        const past = b.end <= P.NOW ? "past" : "";
+        const icon = k === "booked" ? `<span class="ico"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>${ttl}</span>` : k === "mine" ? "Yours" : ttl;
+        h += `<button class="pill ${k} ${past}" style="grid-column:${col};grid-row:${r0} / span ${span}" aria-label="${s.name} ${P.range(b.start, b.end)} ${b.title}">
+          ${k === "mine" ? star : ""}<span class="ttl">${icon}</span>${sub && span > 1 ? `<span class="sub">${sub}</span>` : ""}${span > 1 ? `<span class="tm">${P.range(b.start, b.end)}</span>` : ""}</button>`;
+      });
+    });
+    const nowRows = (P.NOW - P.OPEN) / 30;
+    h += `<div class="nowline" data-t="${P.fmt(P.NOW, true)}" style="top:calc(var(--row) + var(--gap) + ${nowRows} * (var(--row) + var(--gap)) - var(--gap) / 2)"></div>`;
+    m.innerHTML = h;
+    renderSide();
+  }
+
+  function renderSide() {
+    if (!desk.matches) { $("side").innerHTML = ""; return; }
+    const mine = P.bookings.find((b) => b.mine);
+    const ms = P.spaces.find((s) => s.id === mine.space);
+    const rows = P.spaces.map((s) => {
+      const st = P.status(s.id);
+      const c = st.busy ? (st.booking.kind === "class" ? "var(--class)" : st.booking.kind === "recurring" ? "var(--recurring)" : "var(--booked)") : "#fff;box-shadow:inset 0 0 0 1.5px var(--tile-line)";
+      return `<div class="now-item"><i class="dot" style="background:${c}"></i><b>${s.name}</b><span>${st.busy ? "In use until " + P.fmt(st.until) : "Free until " + P.fmt(st.until)}</span></div>`;
+    }).join("");
+    $("side").innerHTML = `
+      <div class="card mine-card"><h3>My bookings</h3><div class="big">${ms.name}</div><div>Today · ${P.range(mine.start, mine.end)}</div></div>
+      <div class="card"><h3>Right now · ${P.fmt(P.NOW)}</h3><div class="now-list">${rows}</div></div>
+      <div class="card"><h3>Legend</h3><div class="legend">${legendHTML}</div></div>`;
+  }
+
+  function maxLen(spaceId, start) {
+    const next = P.forSpace(spaceId).find((b) => b.start >= start);
+    return Math.min(120, (next ? next.start : P.CLOSE) - start);
+  }
+
+  function openSheet(spaceId, start) {
+    const s = P.spaces.find((x) => x.id === spaceId);
+    const max = maxLen(spaceId, start);
+    len = Math.min(len, max);
+    sel = { space: spaceId, start };
+    $("sh-t").textContent = `${s.name} · ${P.fmt(start)}`;
+    const drawLens = () => {
+      $("lens").innerHTML = [30, 60, 90, 120].map((l) =>
+        `<button class="len" data-l="${l}" aria-pressed="${l === len}" ${l > max ? "disabled" : ""}>${l < 60 ? l + "m" : l / 60 + "h"}<small>until ${P.fmt(start + l, true)}</small></button>`).join("");
+      $("sh-p").textContent = `Free until ${P.fmt(start + max)}${max === 120 ? " (2 h max)" : ""}. Choose a length.`;
+      $("confirm").textContent = `Book ${P.range(start, start + len)}`;
+    };
+    drawLens();
+    $("lens").onclick = (e) => { const b = e.target.closest(".len"); if (!b || b.disabled) return; len = +b.dataset.l; drawLens(); render(); };
+    document.body.classList.add("open");
+    render();
+  }
+  function closeSheet() { document.body.classList.remove("open"); sel = null; render(); }
+
+  $("mosaic").addEventListener("click", (e) => {
+    const t = e.target.closest(".tile");
+    if (!t || t.classList.contains("past") || t.classList.contains("off")) return;
+    openSheet(+t.dataset.s, +t.dataset.t);
+  });
+  $("scrim").onclick = closeSheet;
+  $("confirm").onclick = closeSheet;
+  document.addEventListener("keydown", (e) => e.key === "Escape" && closeSheet());
+  $("quick").onclick = () => {
+    let best = null;
+    P.pods.forEach((p) => { const w = P.freeWindows(p.id)[0]; if (w && (!best || w.start < best.start)) best = { ...w, id: p.id }; });
+    if (best) openSheet(best.id, best.start);
+  };
+  desk.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

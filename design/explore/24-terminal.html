@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>24 · Terminal</title>
+<meta name="description" content="A green-phosphor CLI: `$ pods show 207` prints an ASCII day timeline and a table of slots, with tappable command chips and swipe to switch pods; desktop becomes a tmux-style grid of six panes.">
+<style>
+  :root {
+    --bg: #030703;
+    --g: #4dff8f;
+    --g2: #2fbf68;
+    --g3: #1d6b3d;
+    --g4: #0f3a21;
+    --amber: #ffb84d;
+    --red: #ff6b5a;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--g); font-family: var(--mono); font-size: 13px; line-height: 20px; overflow: hidden; -webkit-font-smoothing: antialiased; text-shadow: 0 0 6px #4dff8f55; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; }
+  .crt { position: fixed; inset: 0; pointer-events: none; z-index: 20;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0, transparent 2px, #00000038 2px, #00000038 3px),
+      radial-gradient(ellipse at center, transparent 60%, #000000a0 100%); }
+  .crt::after { content: ""; position: absolute; inset: 0; background: #4dff8f; opacity: .015; animation: flick 6s infinite steps(1); }
+  @keyframes flick { 0%, 100% { opacity: .015; } 50% { opacity: .03; } 51% { opacity: .012; } }
+  .app { height: 100dvh; display: flex; flex-direction: column; }
+
+  .bar { display: flex; align-items: center; background: var(--g); color: var(--bg); text-shadow: none; min-height: 40px; padding: 0 4px; gap: 2px; font-weight: 700; }
+  .bar button { min-height: 40px; min-width: 36px; padding: 0 6px; }
+  .bar .day { padding: 0 2px; }
+  .bar .sp { flex: 1; }
+  .bar .live { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+  .bar .live i { width: 7px; height: 7px; background: var(--bg); border-radius: 50%; animation: bl 1s steps(1) infinite; }
+  @keyframes bl { 50% { opacity: 0; } }
+  .bar .me { background: var(--bg); color: var(--g); padding: 1px 6px; margin-left: 6px; margin-right: 4px; text-shadow: 0 0 6px #4dff8f55; }
+  .wins { display: flex; border-bottom: 1px dashed var(--g3); padding: 0 6px; }
+  .wins button { min-height: 44px; padding: 0 8px; color: var(--g2); }
+  .wins button[aria-current="true"] { color: var(--bg); background: var(--g2); text-shadow: none; }
+  .wins .lbl { color: var(--g3); align-self: center; padding: 0 6px 0 2px; }
+
+  .panes { flex: 1; min-height: 0; display: flex; overflow: hidden; touch-action: pan-y; position: relative; }
+  .pane { flex: 1; min-width: 0; padding: 10px 14px 6px; overflow-y: auto; scrollbar-width: none; position: relative; }
+  .pane::-webkit-scrollbar { display: none; }
+  .pane.room { display: none; }
+  .pod.hidden { display: none; }
+  .pane .ttl { display: none; }
+  .ln { white-space: pre; overflow: hidden; text-overflow: ellipsis; min-height: 20px; }
+  .dim { color: var(--g3); }
+  .mid { color: var(--g2); }
+  .amb { color: var(--amber); text-shadow: 0 0 6px #ffb84d66; }
+  .red { color: var(--red); text-shadow: 0 0 6px #ff6b5a66; }
+  .inv { background: var(--g); color: var(--bg); text-shadow: none; padding: 0 2px; }
+  .cursor { display: inline-block; width: .6em; height: 1.05em; vertical-align: -2px; background: var(--g); animation: bl 1s steps(1) infinite; box-shadow: 0 0 6px #4dff8f88; }
+  .row { display: block; width: 100%; text-align: left; white-space: pre; overflow: hidden; text-overflow: ellipsis; min-height: 40px; line-height: 40px; border-bottom: 1px dotted var(--g4); }
+  button.row:hover, button.row:focus-visible { background: #4dff8f14; outline: none; }
+  button.row:active { background: var(--g); color: var(--bg); text-shadow: none; }
+  .row.mine { color: var(--amber); text-shadow: 0 0 6px #ffb84d66; }
+  .row.past { color: var(--g3); text-shadow: none; }
+  .row .go { color: var(--bg); background: var(--g2); text-shadow: none; padding: 1px 4px; }
+  .yn { display: inline-flex; gap: 8px; margin-top: 4px; }
+  .yn button { min-height: 40px; min-width: 64px; border: 1px solid var(--g2); }
+  .yn button:first-child { background: var(--g); color: var(--bg); text-shadow: none; }
+
+  .cmd { border-top: 1px dashed var(--g3); padding: 6px 10px max(8px, env(safe-area-inset-bottom)); }
+  .prompt { display: flex; align-items: center; gap: 6px; min-height: 26px; color: var(--g2); }
+  .chips { display: flex; gap: 6px; margin-top: 4px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { min-height: 44px; padding: 0 10px; flex: none; white-space: nowrap; border: 1px solid var(--g3); color: var(--g); }
+  .chips button:hover { border-color: var(--g); }
+  .chips button:active { background: var(--g); color: var(--bg); text-shadow: none; }
+  .chips button.hot { border-color: var(--amber); color: var(--amber); text-shadow: 0 0 6px #ffb84d66; }
+  .tmux { display: none; }
+
+  @media (min-width: 1024px) {
+    body { font-size: 12.5px; line-height: 17px; }
+    .ln { min-height: 17px; }
+    .wins { display: none; }
+    .panes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; gap: 0; border-top: 1px solid var(--g3); }
+    .pane, .pane.room, .pod.hidden { display: block; border-right: 1px solid var(--g3); border-bottom: 1px solid var(--g3); padding: 20px 14px 6px; transform: none !important; opacity: 1 !important; }
+    .pane:nth-child(3n) { border-right: 0; }
+    .pane.on { box-shadow: inset 0 0 0 1px var(--g); }
+    .pane .ttl { display: block; position: absolute; top: 0; left: 0; right: 0; height: 18px; padding: 0 10px; color: var(--g3); font-size: 11px; white-space: pre; overflow: hidden; }
+    .pane.on .ttl { color: var(--g); }
+    .row { min-height: 20px; line-height: 20px; }
+    .cmd { display: flex; align-items: center; gap: 16px; padding: 6px 12px; }
+    .chips { margin: 0; }
+    .chips button { min-height: 32px; }
+    .chips .ph { display: none; }
+    .tmux { display: flex; background: var(--g); color: var(--bg); text-shadow: none; min-height: 22px; align-items: center; padding: 0 8px; gap: 14px; font-weight: 700; }
+    .tmux .sp { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .crt::after, .cursor, .bar .live i { animation: none !important; }
+    .pane { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="crt" aria-hidden="true"></div>
+<div class="app">
+  <div class="bar">
+    <button aria-label="Previous day">&lt;</button>
+    <span class="day" id="day"></span>
+    <button aria-label="Next day">&gt;</button>
+    <button>today</button>
+    <span class="sp"></span>
+    <span class="live"><i></i>LIVE</span>
+    <span class="me" id="me"></span>
+  </div>
+  <nav class="wins" id="wins" aria-label="Pods"><span class="lbl">pods:</span></nav>
+  <main class="panes" id="panes"></main>
+  <div class="cmd">
+    <div class="prompt"><span>ak@pods:~$</span><span id="typed"></span><span class="cursor"></span></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="tmux"><span>[pods]</span><span>0:board*</span><span>1:mine</span><span class="sp"></span><span id="tmuxR"></span></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.POD, { NOW, OPEN, CLOSE } = P;
+  const $ = (s) => document.querySelector(s);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const desktop = () => innerWidth >= 1024;
+  const cut = Math.ceil(NOW / 30) * 30;
+  const hh = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const kindOf = (b) => b.mine ? "mine" : (b.kind === "class" || b.kind === "recurring") ? "class" : "booked";
+  const G = { booked: "█", class: "▒", mine: "▓", free: "░", past: "·" };
+  function segs(id) {
+    const out = []; let c = OPEN;
+    const free = (a, z) => {
+      if (z <= cut) out.push({ start: a, end: z, free: true, past: true });
+      else if (a >= cut) out.push({ start: a, end: z, free: true });
+      else { out.push({ start: a, end: cut, free: true, past: true }); out.push({ start: cut, end: z, free: true }); }
+    };
+    for (const b of P.forSpace(id)) {
+      if (b.start > c) free(c, b.start);
+      out.push({ start: b.start, end: b.end, b, past: b.end <= NOW });
+      c = b.end;
+    }
+    if (c < CLOSE) free(c, CLOSE);
+    return out;
+  }
+
+  // Build the output of `pods show <id>` as an array of HTML lines
+  function show(s) {
+    const st = P.status(s.id);
+    const L = [];
+    L.push(`<span class="mid">$</span> pods show ${s.short}`);
+    L.push(`<span class="inv">${s.kind.toUpperCase()} ${s.short}</span> <span class="dim">·</span> ${s.capacity} seats <span class="dim">·</span> ${esc(s.access.toLowerCase())}`);
+    if (st.busy && st.booking.mine) L.push(`status  <span class="amb">● YOURS</span> until ${hh(st.until)}`);
+    else if (st.busy) L.push(`status  <span class="red">● IN USE</span> → free at ${hh(st.until)}`);
+    else L.push(`status  <span>● FREE</span> until ${st.until >= CLOSE ? "close" : hh(st.until)}`);
+    L.push(`<span class="dim">        ${st.busy ? esc(kindOf(st.booking) === "class" ? st.booking.title : st.booking.mine ? "your booking" : "booked") : "next: " + esc((P.forSpace(s.id).find((b) => b.start === st.until) || { title: "nothing" }).title.toLowerCase())}</span>`);
+    L.push("");
+    // ruler: 17 half-hour slots, 2 chars each
+    const ruler = Array(36).fill(" ");
+    for (let h = 9; h <= 17; h++) {
+      const pos = ((h * 60 - OPEN) / 30) * 2;
+      const lab = String(((h + 11) % 12) + 1);
+      for (let i = 0; i < lab.length; i++) ruler[pos + i] = lab[i];
+    }
+    L.push(`<span class="dim">  ${ruler.join("")}</span>`);
+    const bar = P.slots(s.id).map((x) => {
+      const k = x.booking ? kindOf(x.booking) : "free";
+      if (x.past) return `<span class="dim">··</span>`;
+      const g = G[k] + G[k];
+      return k === "mine" ? `<span class="amb">${g}</span>` : k === "free" ? `<span class="mid">${g}</span>` : g;
+    }).join("");
+    L.push(`<span class="dim">│</span>${bar}<span class="dim">│</span>`);
+    const np = Math.round(((NOW - OPEN) / 30) * 2);
+    L.push(`<span class="red">${" ".repeat(np + 1)}^ now ${hh(NOW)}</span>`);
+    L.push(`<span class="dim">█ booked ▒ class ▓ yours ░ free · past</span>`);
+    L.push("");
+    L.push(`<span class="dim">TIME         ST  WHAT</span>`);
+    for (const g of segs(s.id)) {
+      const k = g.free ? "free" : kindOf(g.b);
+      const t = `${hh(g.start)}-${hh(g.end)}`;
+      const gl = g.past ? G.past : G[k];
+      const what = g.free ? (g.past ? "free (past)" : "free") : k === "mine" ? "YOUR BOOKING ★" : esc(g.b.title.toLowerCase() === "booked" ? "booked" : g.b.title);
+      if (g.free && !g.past)
+        L.push({ html: `<button class="row" data-space="${s.id}" data-start="${g.start}" data-end="${g.end}">${t}  ${gl}   ${what}  <span class="go">book ▸</span></button>` });
+      else L.push({ html: `<div class="row ${k}${g.past ? " past" : ""}">${t}  ${gl}   ${what}${g.start <= NOW && NOW < g.end ? `  <span class="red">◂ now</span>` : ""}</div>` });
+    }
+    return L;
+  }
+  const lineHTML = (l) => typeof l === "string" ? `<div class="ln">${l || " "}</div>` : l.html;
+
+  $("#day").textContent = "thu nov 19";
+  $("#me").textContent = P.user.initials.toLowerCase();
+  $("#tmuxR").textContent = `● live  ak@uchicago.edu  ${P.dayShort.toLowerCase()}  ${hh(NOW)}`;
+  const panesEl = $("#panes");
+  panesEl.innerHTML = P.spaces.map((s, i) => `<section class="pane ${s.kind}" data-id="${s.id}" aria-label="${s.name}"><div class="ttl">${i}:${s.kind}-${s.short}${s.studentCanBook ? "" : "  (students: read-only)"}</div><div class="out"></div></section>`).join("");
+  const panes = [...panesEl.querySelectorAll(".pane")];
+  const podPanes = panes.filter((p) => p.classList.contains("pod"));
+  const pods = P.pods;
+  $("#wins").insertAdjacentHTML("beforeend", pods.map((p, i) => `<button data-i="${i}">${i}:${p.short}</button>`).join(""));
+
+  const timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  function type(el, lines, { cmdSpeed = 28, lineSpeed = 26 } = {}) {
+    const out = el.querySelector(".out");
+    if (reduce) { out.innerHTML = lines.map(lineHTML).join(""); return; }
+    const first = lines[0].replace(/^.*?<\/span> /, "");
+    out.innerHTML = `<div class="ln"><span class="mid">$</span> <span class="tp"></span></div>`;
+    const tp = out.querySelector(".tp");
+    for (let i = 1; i <= first.length; i++) later(() => (tp.textContent = first.slice(0, i)), i * cmdSpeed);
+    const t0 = first.length * cmdSpeed + 40;
+    for (let j = 1; j < lines.length; j++) later(() => out.insertAdjacentHTML("beforeend", lineHTML(lines[j])), t0 + j * lineSpeed);
+  }
+
+  let idx = 1; // Pod 207
+  function firstFree(id) { const f = P.freeWindows(id)[0]; return f ? f.start : null; }
+  function chips() {
+    const s = pods[idx], f = firstFree(s.id);
+    const extra = f != null ? `<button data-c="book" data-space="${s.id}" data-start="${f}" data-end="${P.freeWindows(s.id)[0].end}" class="hot">book ${hh(f)} 1h</button>` : "";
+    $("#chips").innerHTML = `<button data-c="prev" class="ph">◂ prev</button><button data-c="next" class="ph">next ▸</button>${extra}<button data-c="mine">mine</button><button data-c="help">help</button>`;
+  }
+  function select(i, dir = 0, first = false) {
+    i = Math.max(0, Math.min(pods.length - 1, i));
+    if (i === idx && !first) return;
+    idx = i;
+    document.querySelectorAll("#wins button").forEach((b) => b.setAttribute("aria-current", +b.dataset.i === idx));
+    podPanes.forEach((p, j) => p.classList.toggle("hidden", j !== idx));
+    panes.forEach((p) => p.classList.toggle("on", p === podPanes[idx]));
+    $("#typed").textContent = "";
+    chips();
+    if (desktop()) return;
+    const pane = podPanes[idx];
+    if (!first && !reduce && dir) {
+      pane.animate([{ transform: `translateX(${dir * 40}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+    timers.splice(0).forEach(clearTimeout);
+    type(pane, show(pods[idx]), first ? {} : { cmdSpeed: 14, lineSpeed: 10 });
+  }
+  // initial render: phone types the focused pane; desktop types all six at once
+  function initial() {
+    timers.splice(0).forEach(clearTimeout);
+    if (desktop()) panes.forEach((p, i) => type(p, show(P.spaces[i]), { cmdSpeed: 22, lineSpeed: 18 }));
+    select(1, 0, true);
+    if (desktop()) panes.forEach((p) => p.classList.toggle("on", p === podPanes[idx]));
+  }
+  initial();
+  let wasDesk = desktop();
+  addEventListener("resize", () => { if (desktop() !== wasDesk) { wasDesk = desktop(); initial(); } });
+
+  $("#wins").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) select(+b.dataset.i, +b.dataset.i > idx ? 1 : -1); });
+  // swipe left/right on the output
+  let sw = null;
+  panesEl.addEventListener("pointerdown", (e) => { if (!desktop()) sw = { x: e.clientX, y: e.clientY }; });
+  panesEl.addEventListener("pointerup", (e) => {
+    if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      select(idx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      const eat = (ev) => ev.stopPropagation(); addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, true), 60);
+    }
+  });
+  panesEl.addEventListener("pointercancel", () => (sw = null));
+  document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") select(idx + 1, 1); if (e.key === "ArrowLeft") select(idx - 1, -1); });
+
+  function activePane() { return desktop() ? panes.find((p) => p.classList.contains("on")) || podPanes[idx] : podPanes[idx]; }
+  function append(pane, lines) {
+    const out = pane.querySelector(".out");
+    out.insertAdjacentHTML("beforeend", lines.map(lineHTML).join(""));
+    pane.scrollTo({ top: pane.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  }
+  function typePrompt(t, done) {
+    const el = $("#typed");
+    if (reduce) { el.textContent = t; return done(); }
+    el.textContent = "";
+    for (let i = 1; i <= t.length; i++) setTimeout(() => (el.textContent = t.slice(0, i)), i * 16);
+    setTimeout(() => { done(); el.textContent = ""; }, t.length * 16 + 80);
+  }
+  function book(spaceId, start, end) {
+    const s = P.spaces.find((x) => x.id === spaceId);
+    const dur = Math.min(60, end - start);
+    const cmd = `book ${s.short} ${hh(start)} ${dur === 60 ? "1h" : dur + "m"}`;
+    typePrompt(cmd, () => {
+      const pane = desktop() ? panes.find((p) => +p.dataset.id === spaceId) : podPanes[idx];
+      append(pane, [
+        "",
+        `<span class="mid">$</span> ${cmd}`,
+        `<span class="amb">?</span> reserve ${s.name.toLowerCase()} ${hh(start)}-${hh(start + dur)} for ${P.user.initials.toLowerCase()}?`,
+        { html: `<div class="yn"><button data-yn="y" data-s="${s.short}" data-a="${start}" data-b="${start + dur}">[y]es</button><button data-yn="n">[n]o</button></div>` },
+      ]);
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const r = e.target.closest("button.row");
+    if (r) return book(+r.dataset.space, +r.dataset.start, +r.dataset.end);
+    const yn = e.target.closest("[data-yn]");
+    if (yn) {
+      const pane = yn.closest(".pane"); yn.parentElement.remove();
+      append(pane, yn.dataset.yn === "y"
+        ? [`<span class="mid">✓ reserved</span> pod ${yn.dataset.s} ${hh(+yn.dataset.a)}-${hh(+yn.dataset.b)} <span class="dim">(mock · #${4800 + +yn.dataset.a % 97})</span>`]
+        : [`<span class="dim">aborted.</span>`]);
+      return;
+    }
+    const c = e.target.closest("#chips button");
+    if (c) {
+      const k = c.dataset.c;
+      if (k === "prev") return select(idx - 1, -1);
+      if (k === "next") return select(idx + 1, 1);
+      if (k === "book") return book(+c.dataset.space, +c.dataset.start, +c.dataset.end);
+      if (k === "mine") return typePrompt("pods mine", () => {
+        const m = P.bookings.find((b) => b.mine), mins = m.start - NOW;
+        append(activePane(), ["", `<span class="mid">$</span> pods mine`, `<span class="dim">POD  WHEN         IN</span>`, `<span class="amb">${P.spaces.find((s) => s.id === m.space).short}  ${hh(m.start)}-${hh(m.end)}  ${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, "0")}m  ▓ yours</span>`, `<span class="dim">1 upcoming · limit 1 · max 2h per booking</span>`]);
+      });
+      if (k === "help") return typePrompt("help", () => append(activePane(), ["", `<span class="mid">$</span> help`, `<span class="dim">swipe ◂ ▸ or tap 0:206.. to switch pods</span>`, `<span class="dim">tap a ░ free row to book · 'mine' lists yours</span>`, `<span class="dim">${esc(P.rules.toLowerCase())}</span>`]));
+    }
+    const pn = e.target.closest(".pane");
+    if (pn && desktop()) panes.forEach((p) => p.classList.toggle("on", p === pn));
+  });
+})();
+</script>
+</body>
+</html>

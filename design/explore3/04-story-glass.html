@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>04 · Story Glass, ringed</title>
+<meta name="description" content="Pod stories in CLC brand colors: a row of shared availability rings under the story progress bar, the pod photo behind reeded glass with a solid plate that hangs below it so the pod shows, a large captioned ring, and a green/grey/gold day agenda; six story columns on desktop.">
+<style>
+  :root {
+    --maroon: #800000; --grey: #58595B; --lake: #007396; --gold: #EAAA00;
+    --maroon-d: #5c0000; --lake-t: #e3f1f5;
+    --free: #1F7A45; --free-ink: #17633A; --free-t: #E3F4E8; --busy: #B42318; --busy-ink: #9A1C13; --gold-t: #fdf3d4; --maroon-t: #f6e7e7;
+    --ink: #1f1f20; --mute: #6b6c6e; --line: #e4e2df; --paper: #f7f6f4;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  body { overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
+
+  .app { height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; background: #fff; position: relative; overflow: hidden; }
+
+  /* white brand bar */
+  .bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px 8px; background: #fff; }
+  .bar .logo { width: 112px; height: auto; display: block; flex: none; }
+  .bar .app-name { padding-left: 12px; border-left: 1px solid var(--line); font-weight: 750; font-size: 16px; letter-spacing: -.01em; line-height: 1.1; color: var(--ink); white-space: nowrap; }
+  .bar .app-name small { display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 11px; color: var(--mute); letter-spacing: .02em; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lake); box-shadow: 0 0 0 3px rgba(0,115,150,.18); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(0,115,150,0); } }
+  .bar .sp { flex: 1; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; color: var(--grey); }
+  .icon-btn .badge { position: absolute; top: 6px; right: 5px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--gold); color: #2b2100; font-size: 10px; font-weight: 800; display: grid; place-items: center; border: 2px solid #fff; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--maroon); color: #fff; font-weight: 700; font-size: 13.5px; display: grid; place-items: center; margin: 3px; }
+
+  /* segmented progress + free-now rings */
+  .segs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 14px 6px; background: #fff; }
+  .seg { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; padding: 4px 0 2px; border-radius: 14px; }
+  .seg .track-bar { align-self: stretch; height: 4px; border-radius: 2px; background: #e6e4e1; overflow: hidden; position: relative; }
+  .seg .track-bar i { position: absolute; inset: 0; background: var(--maroon); transform-origin: left; transform: scaleX(0); transition: transform .4s ease; }
+  .seg.on .track-bar i { transform: scaleX(1); }
+  .seg .rg { display: block; border-radius: 50%; transition: transform .25s ease, opacity .25s; opacity: .78; }
+  .seg.on .rg { opacity: 1; transform: scale(1.06); }
+  .seg:focus-visible { outline: none; }
+  .seg:focus-visible .rg { outline: 2.5px solid var(--lake); outline-offset: 3px; }
+  .seg.room-seg { display: none; }
+
+  /* story track */
+  .viewport { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .track { display: flex; height: 100%; touch-action: pan-y; will-change: transform; }
+  .track.anim { transition: transform .45s cubic-bezier(.2,.8,.25,1); }
+  .story { flex: 0 0 100%; height: 100%; display: flex; flex-direction: column; min-width: 0; }
+  .story.room { display: none; }
+
+  .hero { flex: none; position: relative; }
+  .media { position: relative; height: 184px; overflow: hidden; background: #c9b79a; }
+  .media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* reeded glass: fine vertical ribs over a slight blur */
+  .glass { position: absolute; inset: 0; backdrop-filter: blur(1.1px); -webkit-backdrop-filter: blur(1.1px);
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.2) 0 1.5px, rgba(255,255,255,.04) 1.5px 3.5px, rgba(40,30,20,.07) 3.5px 4.5px, rgba(255,255,255,0) 4.5px 6px),
+      linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 40%, rgba(0,0,0,.18)); }
+  .glass::before { content: ""; position: absolute; top: 0; bottom: 0; left: 58%; width: 2px; background: linear-gradient(90deg, rgba(255,255,255,.7), rgba(0,0,0,.18)); }
+  .glass::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; background: linear-gradient(180deg, #d9dcde, #9ea3a7 60%, #7d8286); box-shadow: 0 -1px 0 rgba(255,255,255,.6); }
+  .tap { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 2; }
+  .tap.l { left: 0; } .tap.r { right: 0; }
+  /* plate hangs off the bottom of the photo so the bench and table stay visible */
+  .plate { position: relative; z-index: 3; margin: -38px 12px 0; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(40,20,10,.18), 0 0 0 1px rgba(0,0,0,.04); }
+  .plate .txt { flex: 1; min-width: 0; }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+  .plate h2 { margin: 3px 0 4px; font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -.03em; }
+  .plate .what { font-size: 13px; line-height: 1.3; color: var(--mute); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .plate .what b { color: var(--ink); font-weight: 700; }
+  .ring-btn { flex: none; padding: 2px 4px 0; border-radius: 16px; min-width: 44px; min-height: 44px; }
+  .ring-btn:focus-visible { outline: 2.5px solid var(--lake); outline-offset: 1px; }
+
+  /* agenda */
+  .day { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; }
+  .daynav { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px 16px; }
+  .daynav h3 { margin: 0; flex: 1; font-size: 16px; font-weight: 750; letter-spacing: -.01em; }
+  .daynav h3 small { display: block; font-size: 11.5px; font-weight: 600; color: var(--mute); }
+  .daynav .nav { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--grey); }
+  .daynav .today { height: 34px; padding: 0 14px; border-radius: 17px; border: 1.5px solid var(--line); font-size: 13px; font-weight: 700; color: var(--grey); margin: 0 2px; }
+  .agenda { list-style: none; margin: 0; padding: 2px 14px 14px; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 7px 12px; border-radius: 14px; background: #f3f2f0; text-align: left; position: relative; flex: none; }
+  .row .when { width: 92px; flex: none; font-size: 12px; font-weight: 600; color: var(--mute); font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .row .when b { display: block; font-size: 14px; color: var(--ink); font-weight: 700; }
+  .row .what { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .row .what small { display: flex; align-items: center; gap: 5px; margin-top: 1px; font-size: 12px; font-weight: 600; color: var(--mute); letter-spacing: .01em; }
+  .row .what small svg { flex: none; }
+  .row.cls { background: #f1eeec; box-shadow: inset 4px 0 0 var(--grey); }
+  .row.booked { background: repeating-linear-gradient(135deg, #f1f0ee 0 6px, #e9e8e5 6px 12px); }
+  .row.mine { background: var(--gold); color: #2b2100; }
+  .row.mine .when, .row.mine .when b, .row.mine .what small { color: #3d2f00; }
+  .row.free { background: var(--free-t); box-shadow: inset 0 0 0 1.5px rgba(31,122,69,.32); cursor: pointer; }
+  .row.free .what { color: var(--free-ink); }
+  .row.free .what small { color: #3f6b50; }
+  .row.free .pill { flex: none; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--free); color: #fff; font-size: 13px; font-weight: 750; display: inline-flex; align-items: center; gap: 4px; }
+  .row.free:hover { background: #d3eddb; }
+  .row.past { background: transparent; box-shadow: none; min-height: 26px; padding-top: 1px; padding-bottom: 1px; color: #9a9b9d; }
+  .row.past .what small { display: inline-flex; margin-left: 6px; }
+  .row.past .when, .row.past .when b, .row.past .what, .row.past .what small { color: #9a9b9d; font-weight: 600; }
+  .row.past .when b { font-size: 12.5px; }
+  .row.past .when { white-space: nowrap; width: auto; min-width: 92px; }
+  .row.past .what { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row.now { box-shadow: inset 4px 0 0 var(--grey), 0 0 0 1.5px var(--maroon); }
+  .row .tag { position: absolute; top: -8px; right: 10px; font-size: 9.5px; font-weight: 800; letter-spacing: .1em; padding: 2px 7px; border-radius: 8px; background: var(--maroon); color: #fff; }
+  .nowline { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; color: var(--maroon); letter-spacing: .06em; margin: 2px 0; flex: none; }
+  .nowline::after { content: ""; flex: 1; height: 1.5px; background: var(--maroon); }
+  .sel { outline: 2.5px solid var(--maroon); outline-offset: 1px; }
+
+  .foot { flex: none; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+  .cta { flex: 1; min-width: 0; white-space: nowrap; height: 54px; border-radius: 16px; background: var(--maroon); color: #fff; font-weight: 750; font-size: 15.5px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 6px 18px rgba(128,0,0,.25); }
+  .cta small { font-weight: 600; font-size: 13px; opacity: .8; font-variant-numeric: tabular-nums; }
+  .mine-chip { flex: none; height: 54px; padding: 0 11px; white-space: nowrap; border-radius: 16px; background: var(--gold-t); border: 1.5px solid var(--gold); color: #3d2f00; font-size: 11.5px; font-weight: 600; line-height: 1.2; text-align: left; }
+  .mine-chip b { display: block; font-size: 13px; font-weight: 800; }
+  .story-foot { display: none; }
+
+  /* sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(20,10,10,.45); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 50%; bottom: 0; width: min(560px, 100%); transform: translate(-50%, 105%); transition: transform .3s cubic-bezier(.2,.8,.25,1); z-index: 31; background: #fff; border-radius: 24px 24px 0 0; padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0,0,0,.2); }
+  .sheet.on { transform: translate(-50%, 0); }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: #ddd; margin: 0 auto 14px; }
+  .sheet h4 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+  .sheet p { margin: 4px 0 14px; color: var(--mute); font-size: 14px; }
+  .durs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .durs button { flex: 1; height: 46px; border-radius: 12px; border: 1.5px solid var(--line); font-weight: 700; font-size: 14px; }
+  .durs button[aria-pressed="true"] { border-color: var(--maroon); background: var(--maroon-t); color: var(--maroon); }
+  .durs button:disabled { opacity: .35; cursor: not-allowed; }
+  .sheet .cta { width: 100%; flex: none; }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translate(-50%, -140%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; z-index: 40; transition: transform .3s; }
+  .toast.on { transform: translate(-50%, 0); }
+
+  .desk-day { display: none; }
+
+  /* ---------- tablet ---------- */
+  @media (min-width: 600px) and (max-width: 1023px) {
+    .app { box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0,0,0,.08); }
+    .media { height: 300px; }
+  }
+
+  /* ---------- desktop: six story columns ---------- */
+  @media (min-width: 1024px) {
+    body { overflow: auto; }
+    .app { max-width: none; height: 100vh; background: var(--paper); }
+    .bar { padding: 12px 24px; border-bottom: 1px solid var(--line); }
+    .bar .logo { width: 136px; }
+    .desk-day { display: flex; align-items: center; gap: 6px; margin-left: 28px; }
+    .desk-day h3 { margin: 0 8px; font-size: 18px; font-weight: 750; letter-spacing: -.01em; }
+    .desk-day .nav { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--grey); }
+    .desk-day .nav:hover { background: #f1f0ee; }
+    .desk-day .today { height: 34px; padding: 0 14px; border-radius: 17px; border: 1.5px solid var(--line); font-size: 13px; font-weight: 700; color: var(--grey); }
+    .segs { display: none; }
+    .viewport { overflow: visible; padding: 0 24px 20px; }
+    .track { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; transform: none !important; height: 100%; }
+    .story, .story.room { display: flex; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: 0 1px 0 var(--line), 0 8px 24px rgba(60,30,20,.06); min-height: 0; }
+    .story { border-top: 4px solid var(--st); }
+    .story.is-free { --st: var(--free); } .story.is-busy { --st: var(--busy); }
+    .media { height: 168px; }
+    .tap { display: none; }
+    .plate { margin: -34px 8px 0; padding: 8px 6px 8px 12px; gap: 4px; border-radius: 16px; }
+    .plate h2 { font-size: 22px; margin: 2px 0 3px; }
+    .plate .what { font-size: 11.5px; }
+    .ring-btn { padding: 2px; }
+    .story.flash .plate { box-shadow: 0 0 0 2.5px var(--lake), 0 10px 28px rgba(40,20,10,.18); }
+    .day .daynav { display: none; }
+    .agenda { padding: 12px 10px 10px; gap: 5px; }
+    .row { min-height: 44px; padding: 6px 9px; gap: 8px; border-radius: 12px; }
+    .row .when { width: 66px; font-size: 10.5px; }
+    .row .when b { font-size: 12px; }
+    .row .what { font-size: 12.5px; }
+    .row .what small { font-size: 10.5px; }
+    .row .what small { font-size: 10.5px; }
+    .row.free .pill { height: 28px; padding: 0 10px; font-size: 12px; }
+    .row.free .pill span { display: none; }
+    .row.past { min-height: 26px; }
+    .row.past .when b, .row.past .what { font-size: 11px; }
+    .row.past .when { min-width: 66px; }
+    .row.past .what small { display: none; }
+    .foot { display: none; }
+    .story-foot { display: block; flex: none; padding: 0 10px 10px; }
+    .story-foot .cta { width: 100%; height: 44px; font-size: 13px; gap: 6px; border-radius: 12px; box-shadow: none; }
+    .story.room .story-foot .cta { background: var(--grey); }
+    .mobile-only { display: none !important; }
+  }
+  @media (min-width: 1024px) and (max-height: 820px) { .media { height: 140px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <img class="logo" src="../brand/Chicago_Language_Center_Horizontal_Color%20RGB.svg" alt="The University of Chicago, Chicago Language Center">
+    <div class="app-name">Pod Booker<small><span class="live-dot"></span>Live</small></div>
+    <div class="desk-day">
+      <button class="nav" aria-label="Previous day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h3 id="deskDay"></h3>
+      <button class="nav" aria-label="Next day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="today">Today</button>
+    </div>
+    <span class="sp"></span>
+    <button class="icon-btn" aria-label="My bookings (1)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="badge">1</span></button>
+    <div class="avatar" title="Alex Kim" id="avatar"></div>
+  </header>
+
+  <nav class="segs" id="segs" aria-label="Pods"></nav>
+
+  <div class="viewport" id="viewport">
+    <div class="track" id="track"></div>
+  </div>
+
+  <footer class="foot mobile-only">
+    <button class="mine-chip" id="mineChip"></button>
+    <button class="cta" id="cta"></button>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="grab"></div>
+  <h4 id="sheetTitle"></h4>
+  <p id="sheetSub"></p>
+  <div class="durs" id="durs"></div>
+  <button class="cta" id="confirm">Book</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="../explore/data.js"></script>
+<script src="ring.js"></script>
+<script>
+(() => {
+  const P = window.POD, NOW = P.NOW;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const dur = (m) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) : ""}`;
+  const durShort = (m) => m < 60 ? `${m}m` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  const kindOf = (b) => b.mine ? "mine" : b.kind === "class" ? "cls" : b.kind === "recurring" ? "cls" : "booked";
+  const kindLabel = (b) => b.mine ? "Yours" : b.kind === "class" ? "Class" : b.kind === "recurring" ? "Session" : "Booked";
+  const ICON = {
+    cls: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L1 9l11 6 9-4.9V17h2V9L12 3zm-6 9.2V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.8l-6 3.3-6-3.3z"/></svg>',
+    booked: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M17 9V7A5 5 0 0 0 7 7v2H5v12h14V9h-2zm-8 0V7a3 3 0 0 1 6 0v2H9z"/></svg>',
+    mine: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.3 5.5 22l1.7-7.4-5.7-5 7.5-.7z"/></svg>',
+    past: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  };
+
+  // Day segments for a space: bookings + free gaps, past split at "now".
+  function segments(id) {
+    const out = [];
+    let c = P.OPEN;
+    const free = (a, b) => {
+      if (b <= NOW) out.push({ type: "free", start: a, end: b, past: true });
+      else if (a < NOW) { out.push({ type: "free", start: a, end: NOW, past: true }); out.push({ type: "free", start: NOW, end: b, nowFree: true }); }
+      else out.push({ type: "free", start: a, end: b });
+    };
+    for (const b of P.forSpace(id)) {
+      if (b.start > c) free(c, b.start);
+      out.push({ type: "book", b, start: b.start, end: b.end, past: b.end <= NOW, now: b.start <= NOW && NOW < b.end });
+      c = b.end;
+    }
+    if (c < P.CLOSE) free(c, P.CLOSE);
+    return out;
+  }
+  // Status with block start, for the countdown ring
+  function live(id) {
+    const s = P.status(id);
+    const list = P.forSpace(id);
+    let from;
+    if (s.busy) from = s.booking.start;
+    else { const prev = list.filter((b) => b.end <= NOW).pop(); from = prev ? prev.end : P.OPEN; }
+    const left = s.until - NOW;
+    return { ...s, left, frac: left / (s.until - from) };
+  }
+  const nextFree = (id) => { const w = P.freeWindows(id)[0]; return w ? { start: w.start, end: Math.min(w.end, w.start + 60) } : null; };
+
+  function row(sp, s) {
+    const when = `<div class="when"><b>${P.fmt(s.start)}</b>to ${P.fmt(s.end)}</div>`;
+    if (s.type === "free") {
+      if (s.past) return `<li><div class="row past"><div class="when"><b>${P.range(s.start, s.end)}</b></div><div class="what">Free<small>${ICON.past}Past</small></div></div></li>`;
+      const tag = s.nowFree ? "Free now" : "Free";
+      return `<li><button class="row free" data-space="${sp.id}" data-a="${s.start}" data-b="${s.end}">${when}<div class="what">${tag}<small>${dur(s.end - s.start)} open</small></div><span class="pill">+ <span>Book</span></span></button></li>`;
+    }
+    const b = s.b, k = kindOf(b);
+    if (s.past) return `<li><div class="row ${k} past"><div class="when"><b>${P.range(s.start, s.end)}</b></div><div class="what">${esc(b.mine ? "Your booking" : b.title)}<small>${ICON.past}Past</small></div></div></li>`;
+    const cls = ["row", k, s.past ? "past" : "", s.now ? "now" : ""].join(" ");
+    const title = b.mine ? "Your booking" : b.title;
+    const sub = b.mine ? "Yours · tap to manage" : b.kind === "walkin" ? "Booked · walk-in" : kindLabel(b);
+    return `<li><div class="${cls}">${when}<div class="what">${esc(title)}<small>${s.past ? ICON.past : ICON[k]}${s.past ? "Past · " : ""}${sub}</small></div>${s.now ? '<span class="tag">NOW</span>' : ""}</div></li>`;
+  }
+
+  function story(sp, i) {
+    const st = live(sp.id);
+    const segs = segments(sp.id);
+    let html = "", nowDone = false;
+    for (const s of segs) {
+      if (!nowDone && s.start >= NOW) { html += `<li class="nowline">NOW ${P.fmt(NOW, true)}</li>`; nowDone = true; }
+      html += row(sp, s);
+    }
+    const pos = { 3: "30% 70%", 4: "45% 70%", 5: "55% 70%", 6: "70% 70%", 1: "50% 62%", 2: "50% 62%" }[sp.id];
+    const nf = nextFree(sp.id);
+    const status = st.busy ? `In use until ${P.fmt(st.until, true)}` : `Free until ${P.fmt(st.until, true)}`;
+    const what = (sp.kind === "room" ? esc(sp.access) + " · " : "") + (st.busy ? `Now: <b>${esc(st.booking.mine ? "Your booking" : st.booking.title)}</b>` : (st.until === P.CLOSE ? "Open until closing" : (() => { const n = P.forSpace(sp.id).find((b) => b.start >= st.until); return `Next at ${P.fmt(n.start, true)}: <b>${esc(n.mine ? "your booking" : n.title)}</b>`; })()));
+    return `<section class="story ${sp.kind} ${st.busy ? "is-busy" : "is-free"}" data-i="${i}" aria-label="${esc(sp.name)}">
+      <div class="hero">
+        <div class="media">
+          <img src="${sp.photo}" alt="" style="object-position:${pos}" draggable="false">
+          <div class="glass"></div>
+          <button class="tap l" aria-label="Previous pod"></button><button class="tap r" aria-label="Next pod"></button>
+        </div>
+        <div class="plate">
+          <div class="txt">
+            <div class="eyebrow">${sp.kind === "pod" ? "Pod" : "Room"} · ${sp.capacity} seats</div>
+            <h2>${esc(sp.name)}</h2>
+            <div class="what">${what}</div>
+          </div>
+          <button class="ring-btn" data-ring="${sp.id}" aria-label="${esc(sp.name)}: ${status}">${PodRing.html(sp.id, { size: 64, theme: "light", label: true, name: false })}</button>
+        </div>
+      </div>
+      <div class="day">
+        <div class="daynav mobile-only">
+          <h3>${P.day}<small>8:30 AM – 5:00 PM</small></h3>
+          <button class="nav" aria-label="Previous day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="today">Today</button>
+          <button class="nav" aria-label="Next day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <ul class="agenda">${html}</ul>
+      </div>
+      <div class="story-foot"><button class="cta" data-next="${sp.id}">${sp.studentCanBook ? "Next free" : "Staff · next"} <small>${nf ? P.range(nf.start, nf.end) : ""}</small></button></div>
+    </section>`;
+  }
+
+  // render
+  $("avatar").textContent = P.user.initials;
+  $("deskDay").textContent = P.day;
+  const spaces = P.spaces; // rooms hidden on phone
+  const pods = P.pods;
+  $("track").innerHTML = spaces.map((s) => story(s, pods.indexOf(s))).join("");
+  $("segs").innerHTML = spaces.map((sp) => {
+    const st = P.status(sp.id);
+    return `<button class="seg ${sp.kind === "room" ? "room-seg" : ""} ${st.busy ? "busy-seg" : "free-seg"}" data-i="${pods.indexOf(sp)}" aria-label="${esc(sp.name)}: ${st.busy ? "in use" : "free"} until ${P.fmt(st.until)}">
+      <span class="track-bar"><i></i></span>
+      <span class="rg">${PodRing.html(sp.id, { size: 46, theme: "light", label: false })}</span></button>`;
+  }).join("");
+  const mine = P.bookings.find((b) => b.mine);
+  const mineSpace = P.spaces.find((s) => s.id === mine.space);
+  $("mineChip").innerHTML = `My booking<b>${mineSpace.short} · ${P.fmt(mine.start, true)}</b>`;
+
+  // phone pager
+  const track = $("track"), viewport = $("viewport");
+  const isDesk = () => matchMedia("(min-width: 1024px)").matches;
+  let idx = 1; // Pod 207
+  function go(i, animate = true) {
+    idx = Math.max(0, Math.min(pods.length - 1, i));
+    track.classList.toggle("anim", animate && !reduce);
+    track.style.transform = isDesk() ? "" : `translateX(${-idx * 100}%)`;
+    document.querySelectorAll(".seg").forEach((el) => {
+      const on = +el.dataset.i === idx;
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-current", on ? "true" : "false");
+    });
+    const sp = pods[idx], nf = nextFree(sp.id);
+    $("cta").innerHTML = `Book next free <small>${nf ? P.range(nf.start, nf.end) : "none today"}</small>`;
+    $("cta").dataset.next = sp.id;
+  }
+  document.querySelectorAll(".seg").forEach((el) => el.addEventListener("click", () => { if (+el.dataset.i >= 0) go(+el.dataset.i); }));
+  // plate rings: on desktop, flash the column; on phone, it is already the focused pod
+  track.addEventListener("click", (e) => {
+    const rb = e.target.closest("[data-ring]");
+    if (!rb) return;
+    const id = +rb.dataset.ring, sec = rb.closest(".story");
+    if (isDesk()) { sec.classList.remove("flash"); void sec.offsetWidth; sec.classList.add("flash"); setTimeout(() => sec.classList.remove("flash"), 900); }
+    else go(pods.findIndex((p) => p.id === id));
+  });
+  track.addEventListener("click", (e) => {
+    if (e.target.closest(".tap.l")) go(idx - 1);
+    else if (e.target.closest(".tap.r")) go(idx + 1);
+  });
+  addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(idx + 1); if (e.key === "ArrowLeft") go(idx - 1); if (e.key === "Escape") closeSheet(); });
+  addEventListener("resize", () => go(idx, false));
+
+  // swipe
+  let d = null, suppress = false;
+  track.addEventListener("pointerdown", (e) => { if (isDesk()) return; d = { x: e.clientX, y: e.clientY, on: false, t: performance.now() }; });
+  track.addEventListener("pointermove", (e) => {
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { d.on = true; track.classList.remove("anim"); try { track.setPointerCapture(e.pointerId); } catch (_) {} } else if (Math.abs(dy) > 10) { d = null; return; } else return; }
+    let off = dx; if ((idx === 0 && dx > 0) || (idx === pods.length - 1 && dx < 0)) off = dx / 3;
+    track.style.transform = `translateX(calc(${-idx * 100}% + ${off}px))`;
+  });
+  const up = (e) => {
+    if (!d) return;
+    if (d.on) {
+      const dx = e.clientX - d.x, v = Math.abs(dx) / (performance.now() - d.t);
+      const w = viewport.clientWidth;
+      if (dx < -w * 0.2 || (dx < -30 && v > 0.5)) go(idx + 1); else if (dx > w * 0.2 || (dx > 30 && v > 0.5)) go(idx - 1); else go(idx);
+      suppress = true; setTimeout(() => (suppress = false), 50);
+    }
+    d = null;
+  };
+  track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
+  track.addEventListener("click", (e) => { if (suppress) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+  // booking sheet (mock)
+  const sheet = $("sheet"), scrim = $("scrim");
+  let pick = null;
+  function openSheet(spaceId, a, b, btn) {
+    const sp = P.spaces.find((s) => s.id === spaceId);
+    const start = a <= NOW ? Math.ceil(NOW / 30) * 30 : a;
+    const max = Math.min(120, b - start);
+    pick = { sp, start, len: Math.min(60, max) };
+    document.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel"));
+    if (btn) btn.classList.add("sel");
+    $("sheetTitle").textContent = `Book ${sp.name}`;
+    $("durs").innerHTML = [30, 60, 90, 120].map((m) => `<button data-m="${m}" ${m > max ? "disabled" : ""} aria-pressed="${m === pick.len}">${dur(m)}</button>`).join("");
+    upd();
+    sheet.classList.add("on"); scrim.classList.add("on");
+  }
+  function upd() {
+    $("sheetSub").textContent = `${P.day} · ${P.range(pick.start, pick.start + pick.len)} · students up to 2 h, one upcoming booking`;
+    $("confirm").innerHTML = `Book ${P.range(pick.start, pick.start + pick.len)}`;
+    document.querySelectorAll("#durs button").forEach((x) => x.setAttribute("aria-pressed", +x.dataset.m === pick.len));
+  }
+  function closeSheet() { sheet.classList.remove("on"); scrim.classList.remove("on"); }
+  $("durs").addEventListener("click", (e) => { const x = e.target.closest("button"); if (x && !x.disabled) { pick.len = +x.dataset.m; upd(); } });
+  scrim.addEventListener("click", closeSheet);
+  $("confirm").addEventListener("click", () => { closeSheet(); toast(`Booked ${pick.sp.name}, ${P.range(pick.start, pick.start + pick.len)} (mock)`); });
+  document.addEventListener("click", (e) => {
+    const f = e.target.closest(".row.free");
+    if (f) return openSheet(+f.dataset.space, +f.dataset.a, +f.dataset.b, f);
+    const n = e.target.closest("[data-next]");
+    if (n) { const id = +n.dataset.next, w = P.freeWindows(id)[0]; if (w) openSheet(id, w.start, w.end); }
+    if (e.target.closest("#mineChip")) toast(`Your booking: Pod 215, ${P.range(mine.start, mine.end)}`);
+  });
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2200); }
+
+  go(idx, false);
+})();
+</script>
+</body>
+</html>

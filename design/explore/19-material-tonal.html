@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>19 · Tonal Tabs</title>
+<meta name="description" content="A Material-style dynamic-colour app: every pod has a seed colour and the whole tonal palette (surfaces, chips, FAB) shifts continuously as you swipe between pod tabs with a morphing indicator.">
+<style>
+  @property --h { syntax: "<number>"; inherits: true; initial-value: 350; }
+  :root {
+    --sans: Roboto, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  .tone {
+    --primary: oklch(.47 .16 var(--h));
+    --on-primary: #fff;
+    --primary-container: oklch(.9 .07 var(--h));
+    --on-primary-container: oklch(.27 .1 var(--h));
+    --secondary-container: oklch(.92 .035 var(--h));
+    --on-secondary-container: oklch(.3 .04 var(--h));
+    --tertiary-container: oklch(.9 .06 calc(var(--h) + 110));
+    --on-tertiary-container: oklch(.3 .08 calc(var(--h) + 110));
+    --surface: oklch(.985 .007 var(--h));
+    --surface-c-low: oklch(.97 .012 var(--h));
+    --surface-c: oklch(.955 .016 var(--h));
+    --surface-c-high: oklch(.935 .02 var(--h));
+    --surface-c-highest: oklch(.91 .022 var(--h));
+    --on-surface: oklch(.22 .02 var(--h));
+    --on-surface-var: oklch(.42 .025 var(--h));
+    --outline: oklch(.62 .025 var(--h));
+    --outline-var: oklch(.85 .02 var(--h));
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  body { background: var(--surface); color: var(--on-surface); overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .ms { width: 24px; height: 24px; display: block; }
+
+  .app { height: 100dvh; display: flex; flex-direction: column; max-width: 600px; margin: 0 auto; position: relative; }
+  .topbar { display: flex; align-items: center; gap: 8px; height: 60px; padding: 4px 12px 0 18px; }
+  .topbar h1 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: 0; flex: 1; }
+  .live { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 13px; font-weight: 500; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: #1e8e3e; box-shadow: 0 0 0 0 rgba(30,142,62,.5); animation: ping 2s infinite; }
+  @keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(30,142,62,0); } 100% { box-shadow: 0 0 0 0 rgba(30,142,62,0); } }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-weight: 500; font-size: 15px; }
+
+  .dates { display: flex; align-items: center; gap: 8px; padding: 2px 12px 8px 12px; }
+  .ib { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--on-surface-var); }
+  .ib:hover { background: color-mix(in oklch, var(--on-surface) 8%, transparent); }
+  .datechip { flex: 1; white-space: nowrap; height: 44px; border-radius: 22px; background: var(--surface-c-high); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 500; }
+  .todaybtn { height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--outline); color: var(--primary); font-weight: 500; font-size: 14px; }
+
+  /* tabs */
+  .tabs { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--outline-var); padding: 0 8px; flex: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 1 0 auto; min-width: 100px; height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 500; color: var(--on-surface-var); position: relative; z-index: 1; transition: color .2s; }
+  .tab[aria-selected="true"] { color: var(--primary); }
+  .tab .sd { width: 8px; height: 8px; border-radius: 50%; background: #1e8e3e; }
+  .tab .sd.busy { background: transparent; box-shadow: inset 0 0 0 2px #c5221f; }
+  .indicator { position: absolute; bottom: 0; height: 4px; border-radius: 4px 4px 0 0; background: var(--primary); left: 0; width: 0; z-index: 2; }
+  .pill { position: absolute; top: 8px; height: 36px; border-radius: 18px; background: var(--primary-container); z-index: 0; left: 0; width: 0; opacity: .7; }
+
+  /* pages */
+  .pager { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .pager::-webkit-scrollbar { display: none; }
+  .page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; padding: 12px 14px 0; min-height: 0; }
+  .hero { border-radius: 28px; background: var(--primary-container); color: var(--on-primary-container); padding: 16px 20px; display: flex; align-items: center; gap: 14px; flex: none; position: relative; overflow: hidden; }
+  .hero::after { content: ""; position: absolute; right: -50px; bottom: -90px; width: 190px; height: 190px; border-radius: 50%; background: color-mix(in oklch, var(--primary) 18%, transparent); }
+  .hero .num { font-size: 44px; font-weight: 400; letter-spacing: -.02em; line-height: 1; }
+  .hero .num small { display: block; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; opacity: .8; }
+  .hero .st { margin-left: auto; text-align: right; position: relative; z-index: 1; }
+  .hero .st b { display: block; font-size: 20px; font-weight: 500; }
+  .hero .st span { font-size: 13px; opacity: .85; }
+  .tlcard { flex: 1; min-height: 0; margin-top: 12px; border-radius: 28px 28px 0 0; background: var(--surface-c-low); padding: 14px 12px 158px 58px; position: relative; }
+  .tl { position: relative; height: 100%; }
+  .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--outline-var); }
+  .grid.half { border-top-style: dotted; opacity: .6; }
+  .grid label { position: absolute; right: calc(100% + 10px); top: -8px; font-size: 12px; color: var(--on-surface-var); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .past { position: absolute; left: -6px; right: -6px; top: -6px; border-radius: 16px 16px 6px 6px; background: color-mix(in oklch, var(--surface-c-highest) 70%, transparent); z-index: 3; pointer-events: none; }
+  .past span { position: absolute; right: 8px; bottom: 6px; font-size: 11px; font-weight: 500; letter-spacing: .06em; color: var(--on-surface-var); background: var(--surface-c); padding: 2px 8px; border-radius: 8px; }
+  .now { position: absolute; left: -10px; right: -4px; height: 0; border-top: 2px solid var(--primary); z-index: 5; pointer-events: none; }
+  .now::before { content: ""; position: absolute; left: -6px; top: -7px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); }
+  .now::after { content: "Now · 11:10"; position: absolute; right: 0; top: -22px; font-size: 11px; font-weight: 500; color: var(--on-primary); background: var(--primary); padding: 2px 8px; border-radius: 8px; }
+  .b, .free { position: absolute; left: 0; right: 0; border-radius: 16px; display: flex; align-items: center; gap: 10px; padding: 0 12px; overflow: hidden; font-size: 14px; }
+  .b { z-index: 2; }
+  .b .ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .b .ic svg { width: 16px; height: 16px; }
+  .b .tx { flex: 1; min-width: 0; line-height: 1.2; }
+  .b .tx b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .b .tx span { font-size: 12px; opacity: .8; white-space: nowrap; }
+  .b.cls { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+  .b.cls .ic { background: color-mix(in oklch, var(--on-tertiary-container) 14%, transparent); }
+  .b.booked { background: var(--surface-c-highest); color: var(--on-surface-var); box-shadow: inset 0 0 0 1px var(--outline-var); }
+  .b.booked .ic { background: var(--surface-c); }
+  .b.mine { background: var(--primary); color: var(--on-primary); box-shadow: 0 2px 6px color-mix(in oklch, var(--primary) 40%, transparent), 0 6px 16px -4px color-mix(in oklch, var(--primary) 50%, transparent); }
+  .b.mine .ic { background: rgba(255,255,255,.2); }
+  .b.done { opacity: .5; }
+  .free { white-space: nowrap; z-index: 1; border: 1.5px dashed color-mix(in oklch, var(--primary) 55%, transparent); color: var(--primary); font-weight: 500; justify-content: space-between; text-align: left; background: color-mix(in oklch, var(--primary-container) 25%, transparent); }
+  .free:hover { background: color-mix(in oklch, var(--primary-container) 60%, transparent); }
+  .free .r { font-size: 12px; font-weight: 400; color: var(--on-surface-var); }
+  .sel { position: absolute; left: -3px; right: -3px; z-index: 4; border-radius: 16px; background: var(--primary-container); box-shadow: inset 0 0 0 2px var(--primary); pointer-events: none; color: var(--on-primary-container); font-size: 13px; font-weight: 500; display: flex; align-items: center; padding: 0 14px; }
+
+  .fab { position: absolute; right: 16px; bottom: 96px; z-index: 6; height: 60px; padding: 0 22px 0 18px; border-radius: 18px; background: var(--primary-container); color: var(--on-primary-container); display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 500;
+    box-shadow: 0 3px 6px rgba(0,0,0,.12), 0 6px 18px -4px color-mix(in oklch, var(--primary) 45%, transparent); transition: border-radius .3s; }
+  .fab:active { border-radius: 28px; }
+  .navbar { position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: var(--surface-c); display: flex; z-index: 5; }
+  .navbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--on-surface-var); position: relative; }
+  .navbar .ni { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; position: relative; }
+  .navbar button[aria-current="page"] { color: var(--on-surface); }
+  .navbar button[aria-current="page"] .ni { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .navbar .badge { position: absolute; top: 2px; right: 14px; min-width: 16px; height: 16px; border-radius: 8px; background: #b3261e; color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center; }
+
+  /* sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.32); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 600px; margin: 0 auto; z-index: 21; background: var(--surface-c-low); border-radius: 28px 28px 0 0; padding: 8px 24px 28px;
+    transform: translateY(calc(100% + 30px)); transition: transform .35s cubic-bezier(.2,0,0,1); }
+  .sheet.on { transform: none; }
+  .handle { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); margin: 14px auto 18px; opacity: .6; }
+  .sheet h3 { margin: 0; font-size: 24px; font-weight: 400; }
+  .sheet p { margin: 6px 0 18px; color: var(--on-surface-var); font-size: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+  .chip { height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--outline); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; }
+  .chip[aria-pressed="true"]::before { content: "✓"; }
+  .chip:disabled { opacity: .38; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn-text { height: 44px; padding: 0 16px; border-radius: 22px; color: var(--primary); font-weight: 500; }
+  .btn-filled { height: 44px; padding: 0 24px; border-radius: 22px; background: var(--primary); color: var(--on-primary); font-weight: 500; }
+  .card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--primary); color: var(--on-primary); margin-bottom: 18px; }
+  .card svg { width: 24px; height: 24px; display: block; }
+  .card div { flex: 1; } .card b { display: block; font-weight: 500; font-size: 16px; } .card span { font-size: 13px; opacity: .85; }
+  .snack { position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 30px); opacity: 0; z-index: 30; background: oklch(.3 .02 var(--h)); color: #fff; padding: 14px 18px; border-radius: 8px; font-size: 14px; transition: .25s; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.25); pointer-events: none; }
+  .snack.on { transform: translate(-50%, 0); opacity: 1; }
+
+  /* desktop: rail + 6 tonal columns */
+  .desk { display: none; }
+  @media (min-width: 1024px) {
+    .app { display: none; }
+    body { background: oklch(.975 .006 260); }
+    .desk { display: flex; height: 100vh; }
+    .rail { width: 88px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0; background: oklch(.955 .01 260); }
+    .rail .menu { margin-bottom: 4px; }
+    .rail .rfab { width: 56px; height: 56px; border-radius: 16px; background: oklch(.9 .06 260); color: oklch(.28 .09 260); display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.12); margin-bottom: 18px; }
+    .rail button.dest { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: oklch(.42 .02 260); position: relative; }
+    .rail .ni { width: 56px; height: 32px; border-radius: 16px; display: grid; place-items: center; position: relative; }
+    .rail button.dest[aria-current="page"] .ni { background: oklch(.9 .035 260); color: oklch(.25 .05 260); }
+    .rail .badge { position: absolute; top: 0; right: 8px; min-width: 16px; height: 16px; border-radius: 8px; background: #b3261e; color: #fff; font-size: 10px; line-height: 16px; text-align: center; }
+    .rail .avatar { margin-top: auto; background: oklch(.47 .16 260); }
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 20px 18px 16px; }
+    .mhead { display: flex; align-items: center; gap: 10px; height: 60px; --h: 260; }
+    .mhead h1 { margin: 0 18px 0 6px; font-size: 24px; font-weight: 400; }
+    .mhead .datechip { flex: none; padding: 0 20px; }
+    .mhead .sp { flex: 1; }
+    .cols { flex: 1; min-height: 0; display: flex; gap: 12px; padding-top: 10px; }
+    .col { flex: 1 1 0; }
+    .col:first-child { flex-basis: 42px; }
+    .col .free .r { font-size: 11px; }
+    .col { display: flex; flex-direction: column; min-width: 0; border-radius: 28px; background: var(--surface-c); padding: 10px; }
+    .col .hero { padding: 12px 14px; border-radius: 22px; flex-direction: column; align-items: flex-start; gap: 6px; }
+    .col .hero .num { font-size: 32px; }
+    .col .hero .st { margin: 0; text-align: left; }
+    .col .hero .st b { font-size: 15px; display: inline; }
+    .col .hero .st span { font-size: 12px; display: block; }
+    .col .tlcard { margin-top: 10px; border-radius: 20px; padding: 14px 8px 14px 8px; background: var(--surface-c-low); }
+    .col:first-child .tlcard { padding-left: 50px; }
+    .col:not(:first-child) .grid label { display: none; }
+    .col .b { padding: 6px 10px; align-items: flex-start; border-radius: 14px; }
+    .col .b .ic { display: none; }
+    .col .free { padding: 0 10px; font-size: 13px; }
+    .col .now::after { content: none; }
+    .col:first-child .now::after { content: "11:10"; left: -48px; right: auto; top: -10px; }
+    .col .past span { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .pager { scroll-behavior: auto; } }
+</style>
+</head>
+<body class="tone">
+<div class="app">
+  <div class="topbar">
+    <h1>Pod Booker</h1>
+    <span class="live"><i></i>Live</span>
+    <span class="avatar" title="Alex Kim">AK</span>
+  </div>
+  <div class="dates">
+    <button class="ib" data-day="-1" aria-label="Previous day"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
+    <div class="datechip"><span class="dayLbl"></span></div>
+    <button class="ib" data-day="1" aria-label="Next day"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
+    <button class="todaybtn" data-day="0">Today</button>
+  </div>
+  <div class="tabs" id="tabs" role="tablist"><span class="pill" id="pill"></span><span class="indicator" id="ind"></span></div>
+  <div class="pager" id="pager"></div>
+  <button class="fab" id="fab"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg><span id="fabLbl">Book</span></button>
+  <nav class="navbar">
+    <button aria-current="page"><span class="ni"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zM7 11h5v5H7z"/></svg></span>Today</button>
+    <button data-mine><span class="ni"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg><span class="badge">1</span></span>My bookings</button>
+    <button><span class="ni"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg></span>Profile</button>
+  </nav>
+</div>
+
+<div class="desk">
+  <nav class="rail">
+    <button class="ib menu" aria-label="Menu"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3zm0-5h18v-2H3zm0-7v2h18V6z"/></svg></button>
+    <button class="rfab" id="railFab" aria-label="Book"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg></button>
+    <button class="dest" aria-current="page"><span class="ni"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zM7 11h5v5H7z"/></svg></span>Today</button>
+    <button class="dest" data-mine><span class="ni"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg><span class="badge">1</span></span>Bookings</button>
+    <button class="dest"><span class="ni"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg></span>Spaces</button>
+    <span class="avatar">AK</span>
+  </nav>
+  <main class="main">
+    <div class="mhead tone">
+      <h1>Pod Booker</h1>
+      <button class="ib" data-day="-1" aria-label="Previous day"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
+      <div class="datechip"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14z"/></svg><span class="dayLbl"></span></div>
+      <button class="ib" data-day="1" aria-label="Next day"><svg class="ms" viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
+      <button class="todaybtn" data-day="0">Today</button>
+      <span class="sp"></span>
+      <span class="live"><i></i>Live</span>
+    </div>
+    <div class="cols" id="cols"></div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="snack" id="snack"></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const P = window.POD, { OPEN, CLOSE, NOW } = P, SPAN = CLOSE - OPEN;
+  const pct = (m) => ((m - OPEN) / SPAN) * 100;
+  const $ = (s, r = document) => r.querySelector(s);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const HUE = { 206: 262, 207: 18, 215: 305, 216: 150, 208: 70, 213: 200 };
+  const I = {
+    cls: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 13.2v4L12 21l7-3.8v-4L12 17zM12 3 1 9l11 6 9-4.9V17h2V9z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9z"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.3 18.2 21l-1.6-7L22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.5 14l-1.7 7z"/></svg>',
+  };
+  const kind = (b) => (b.mine ? "mine" : b.kind === "class" || b.kind === "recurring" ? "cls" : "booked");
+  const kindText = (b) => b.mine ? "Your booking" : b.kind === "class" ? "Class" : b.kind === "recurring" ? "Session" : "Booked";
+
+  function timeline(sp, axis) {
+    let h = "";
+    for (let m = OPEN; m <= CLOSE; m += 30) {
+      const hour = m % 60 === 0;
+      h += `<div class="grid${hour ? "" : " half"}" style="top:${pct(m)}%">${axis && (hour || m === OPEN) && Math.abs(m - NOW) > 15 ? `<label>${P.fmt(m, true)}</label>` : ""}</div>`;
+    }
+    for (const w of P.freeWindows(sp.id))
+      h += `<button class="free" data-sp="${sp.id}" data-s="${w.start}" data-e="${w.end}" style="top:${pct(w.start)}%;height:${pct(w.end) - pct(w.start)}%"><span>+ Free</span><span class="r">${P.range(w.start, w.end)}</span></button>`;
+    for (const b of P.forSpace(sp.id)) {
+      const title = b.mine ? "Your booking" : b.title;
+      const sub = b.mine || b.kind === "reservation" || b.kind === "walkin" ? P.range(b.start, b.end) : `${kindText(b)} · ${P.range(b.start, b.end)}`;
+      h += `<div class="b ${kind(b)}${b.end <= NOW ? " done" : ""}" style="top:calc(${pct(b.start)}% + 2px);height:calc(${pct(b.end) - pct(b.start)}% - 4px)"><span class="ic">${b.mine ? I.star : kind(b) === "cls" ? I.cls : I.lock}</span><span class="tx"><b>${title}</b><span>${sub}</span></span></div>`;
+    }
+    h += `<div class="past" style="height:calc(${pct(NOW)}% + 6px)"><span>Past</span></div><div class="now" style="top:${pct(NOW)}%"></div>`;
+    return h;
+  }
+  const statusLine = (sp) => { const s = P.status(sp.id); return s.busy ? { b: "In use", s: `until ${P.fmt(s.until)}` } : { b: "Free now", s: `until ${P.fmt(s.until)}` }; };
+  function hero(sp) {
+    const st = statusLine(sp);
+    return `<div class="hero"><div class="num"><small>${sp.kind} · ${sp.capacity} seats</small>${sp.short}</div><div class="st"><b>${st.b}</b><span>${st.s}</span></div></div>`;
+  }
+  document.querySelectorAll(".dayLbl").forEach((e) => (e.textContent = P.day));
+
+  /* ---------- phone: tabs + scroll-snap pager ---------- */
+  const pods = P.pods, tabs = $("#tabs"), pager = $("#pager"), ind = $("#ind"), pill = $("#pill");
+  pods.forEach((p, i) => {
+    const t = document.createElement("button");
+    t.className = "tab"; t.setAttribute("role", "tab"); t.dataset.i = i;
+    t.innerHTML = `<span class="sd${P.status(p.id).busy ? " busy" : ""}" aria-hidden="true"></span>Pod ${p.short}`;
+    tabs.appendChild(t);
+  });
+  pager.innerHTML = pods.map((p) => `<section class="page" role="tabpanel">${hero(p)}<div class="tlcard"><div class="tl">${timeline(p, true)}</div></div></section>`).join("");
+  const tabEls = [...tabs.querySelectorAll(".tab")];
+  let cur = -1;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function hueLerp(a, b, t) { let d = ((b - a + 540) % 360) - 180; return a + d * t; }
+  function onScroll() {
+    const w = pager.clientWidth || 1, p = Math.max(0, Math.min(pods.length - 1, pager.scrollLeft / w));
+    const i = Math.floor(p), f = p - i, j = Math.min(i + 1, pods.length - 1);
+    const A = tabEls[i], B = tabEls[j];
+    // morphing indicator: leading edge moves first, trailing edge catches up (stretches mid-swipe)
+    const e1 = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+    const lead = Math.min(1, f * 1.6), trail = Math.max(0, f * 1.6 - .6);
+    const L = lerp(A.offsetLeft, B.offsetLeft, trail), R = lerp(A.offsetLeft + A.offsetWidth, B.offsetLeft + B.offsetWidth, lead);
+    const inset = 18;
+    ind.style.left = L + inset + "px"; ind.style.width = Math.max(10, R - L - inset * 2) + "px";
+    pill.style.left = lerp(A.offsetLeft, B.offsetLeft, e1) + 8 + "px"; pill.style.width = lerp(A.offsetWidth, B.offsetWidth, e1) - 16 + "px";
+    document.body.style.setProperty("--h", hueLerp(HUE[pods[i].short], HUE[pods[j].short], e1).toFixed(1));
+    const n = Math.round(p);
+    if (n !== cur) {
+      cur = n;
+      tabEls.forEach((t, k) => t.setAttribute("aria-selected", String(k === n)));
+      const t = tabEls[n]; tabs.scrollTo({ left: t.offsetLeft - (tabs.clientWidth - t.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
+      const nf = P.freeWindows(pods[n].id)[0];
+      $("#fabLbl").textContent = nf ? `Book ${P.fmt(nf.start)}` : "Book";
+    }
+  }
+  pager.addEventListener("scroll", () => requestAnimationFrame(onScroll), { passive: true });
+  addEventListener("resize", onScroll);
+  const goto = (i, smooth = true) => pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth && !reduce ? "smooth" : "auto" });
+  tabs.addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) goto(+t.dataset.i); });
+  addEventListener("keydown", (e) => { if (e.key === "ArrowRight") goto(Math.min(pods.length - 1, cur + 1)); if (e.key === "ArrowLeft") goto(Math.max(0, cur - 1)); });
+  // mouse drag for desktop testing of the phone layout (touch uses native scroll-snap)
+  let md = null;
+  pager.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") md = { x: e.clientX, s: pager.scrollLeft, moved: false }; });
+  addEventListener("pointermove", (e) => { if (!md) return; const dx = e.clientX - md.x; if (Math.abs(dx) > 6) { md.moved = true; pager.style.scrollSnapType = "none"; pager.scrollLeft = md.s - dx; } });
+  addEventListener("pointerup", (e) => {
+    if (!md) return; const m = md; md = null; if (!m.moved) return;
+    pager.style.scrollSnapType = ""; const dx = e.clientX - m.x, base = Math.round(m.s / pager.clientWidth);
+    goto(Math.max(0, Math.min(pods.length - 1, base + (dx < -50 ? 1 : dx > 50 ? -1 : 0))));
+    const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener("click", swallow, { capture: true, once: true }); setTimeout(() => removeEventListener("click", swallow, true), 50);
+  });
+  const start = pods.findIndex((p) => p.short === "215");
+  requestAnimationFrame(() => { goto(start, false); onScroll(); });
+  goto(start, false); onScroll();
+
+  /* ---------- desktop columns ---------- */
+  $("#cols").innerHTML = P.spaces.map((s) => `<section class="col tone" style="--h:${HUE[s.short]}">${hero(s)}<div class="tlcard"><div class="tl">${timeline(s, true)}</div></div></section>`).join("");
+
+  /* ---------- sheet ---------- */
+  const sheet = $("#sheet"), scrim = $("#scrim");
+  let selEl = null;
+  const close = () => { sheet.classList.remove("on"); scrim.classList.remove("on"); selEl && selEl.remove(); selEl = null; };
+  scrim.onclick = close; addEventListener("keydown", (e) => e.key === "Escape" && close());
+  const snack = (m) => { const t = $("#snack"); t.textContent = m; t.classList.add("on"); clearTimeout(snack.h); snack.h = setTimeout(() => t.classList.remove("on"), 2400); };
+  document.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => snack(b.dataset.day === "0" ? "Showing today" : "Mockup: only Thursday has data")));
+  function openBook(sp, ws, we, s, tl) {
+    sheet.className = "sheet tone"; sheet.style.setProperty("--h", HUE[sp.short]);
+    let dur = Math.min(60, we - s); const max = Math.min(120, we - s);
+    const draw = () => {
+      if (tl) { selEl && selEl.remove(); selEl = document.createElement("div"); selEl.className = "sel"; selEl.style.top = pct(s) + "%"; selEl.style.height = pct(s + dur) - pct(s) + "%"; selEl.textContent = "Selected"; tl.appendChild(selEl); }
+      sheet.innerHTML = `<div class="handle"></div><h3>Book ${sp.name}</h3><p>${P.day} · from ${P.fmt(s)} · students up to 2 hours</p>
+        <div class="chips">${[30, 60, 90, 120].map((d) => `<button class="chip" data-d="${d}" aria-pressed="${d === dur}" ${d > max ? "disabled" : ""}>${d < 60 ? d + " min" : d / 60 + " hr"}</button>`).join("")}</div>
+        <div class="actions"><button class="btn-text" id="cancel">Cancel</button><button class="btn-filled" id="ok">Book ${P.range(s, s + dur)}</button></div>`;
+      sheet.querySelectorAll(".chip").forEach((c) => (c.onclick = () => { dur = +c.dataset.d; draw(); }));
+      $("#cancel").onclick = close;
+      $("#ok").onclick = () => { close(); snack(`Booked ${sp.name}, ${P.range(s, s + dur)} (mock)`); };
+    };
+    draw(); sheet.classList.add("on"); scrim.classList.add("on");
+  }
+  document.addEventListener("click", (e) => {
+    const f = e.target.closest(".free"); if (!f) return;
+    const sp = P.spaces.find((s) => s.id === +f.dataset.sp), ws = +f.dataset.s, we = +f.dataset.e, tl = f.parentElement, r = tl.getBoundingClientRect();
+    const s = Math.max(ws, Math.min(we - 30, OPEN + Math.floor(((e.clientY - r.top) / r.height) * SPAN / 30) * 30));
+    openBook(sp, ws, we, s, tl);
+  });
+  const fabBook = (sp, tl) => { const nf = P.freeWindows(sp.id)[0]; if (nf) openBook(sp, nf.start, nf.end, nf.start, tl); };
+  $("#fab").onclick = () => fabBook(pods[cur], pager.children[cur].querySelector(".tl"));
+  $("#railFab").onclick = () => fabBook(pods[0], document.querySelectorAll("#cols .tl")[2]);
+  document.querySelectorAll("[data-mine]").forEach((b) => (b.onclick = () => {
+    const m = P.bookings.find((x) => x.mine), sp = P.spaces.find((s) => s.id === m.space);
+    sheet.className = "sheet tone"; sheet.style.setProperty("--h", HUE[sp.short]);
+    sheet.innerHTML = `<div class="handle"></div><h3>My bookings</h3><p>1 upcoming · students can hold one at a time</p>
+      <div class="card"><span class="ic" style="width:24px">${I.star}</span><div><b>${sp.name}</b><span>Today · ${P.range(m.start, m.end)}</span></div></div>
+      <div class="actions"><button class="btn-text" id="cancel">Close</button><button class="btn-filled" id="show">Show pod</button></div>`;
+    sheet.classList.add("on"); scrim.classList.add("on");
+    $("#cancel").onclick = close; $("#show").onclick = () => { close(); goto(pods.findIndex((p) => p.id === sp.id)); };
+  }));
+})();
+</script>
+</body>
+</html>

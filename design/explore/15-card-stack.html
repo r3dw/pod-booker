@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>15 · Card Stack</title>
+<meta name="description" content="A tactile deck of paper pod cards: the top card shows that pod's day; flick it left or right to send it to the back, or use the dots and arrows.">
+<style>
+  :root {
+    --desk: #eadfcd; --paper: #fffaf0; --paper2: #fbf3e4; --ink: #2b2118; --ink2: #6f5f4e; --ink3: #a8988a; --rule: rgba(120,90,60,.14);
+    --blue: #27467a; --blue-bg: #e3e9f3; --red: #c0392b; --green: #2f7d4f; --mine: #ffd34d; --mine-ink: #5a3b00;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .15  0 0 0 .09 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    --serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  body { background: var(--grain), radial-gradient(120% 80% at 50% 30%, #f1e7d6, var(--desk)); overflow: hidden; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .app { height: 100dvh; display: flex; flex-direction: column; padding: 0 16px calc(10px + env(safe-area-inset-bottom)); }
+
+  header { flex: none; }
+  .bar { display: flex; align-items: center; gap: 10px; height: 52px; }
+  .brand { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+  .live { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--green);
+    border: 1.5px solid currentColor; border-radius: 6px; padding: 2px 6px; transform: rotate(-3deg); }
+  .live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: b 2s infinite; }
+  @keyframes b { 50% { opacity: .25; } }
+  .sp { flex: 1; }
+  .ibtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--ink2); }
+  .av { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--paper); font-family: var(--serif); font-weight: 700; font-size: 14px; display: grid; place-items: center; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
+  .dayrow { display: flex; align-items: center; gap: 4px; }
+  .dayrow h1 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 600; flex: 1; white-space: nowrap; }
+  .dbtn { width: 40px; height: 44px; display: grid; place-items: center; color: var(--ink2); }
+  .tbtn { height: 34px; padding: 0 12px; border-radius: 17px; border: 1.5px solid var(--ink); font-weight: 600; font-size: 13px; position: relative; }
+  .tbtn::after { content: ""; position: absolute; inset: -5px -2px; }
+
+  .deck { position: relative; flex: 1; min-height: 0; margin: 12px 4px 0; }
+  .card { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - 26px); border-radius: 18px; background: var(--grain), linear-gradient(var(--paper), var(--paper2));
+    box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 1px 2px rgba(80,50,20,.12), 0 10px 24px -8px rgba(80,50,20,.25), 0 24px 50px -20px rgba(80,50,20,.25);
+    display: flex; flex-direction: column; transform-origin: 50% 90%; will-change: transform; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+    transition: transform .5s cubic-bezier(.2,.9,.25,1.05), box-shadow .3s; }
+  .card.drag { transition: none; cursor: grabbing; }
+  .card.top { cursor: grab; }
+  .card:not(.top) .now { visibility: hidden; }
+  .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgba(120,90,60,.12); pointer-events: none; }
+  .chead { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1.5px dashed var(--rule); flex: none; position: relative; }
+  .polaroid { width: 54px; height: 60px; background: #fff; padding: 4px 4px 10px; box-shadow: 0 2px 6px rgba(60,40,20,.25); transform: rotate(-4deg); flex: none; }
+  .polaroid span { display: block; width: 100%; height: 100%; background-size: cover; background-position: center; }
+  .chead h2 { margin: 0; font-family: var(--serif); font-size: 28px; line-height: 1; letter-spacing: -.01em; }
+  .chead .meta { font-size: 12.5px; color: var(--ink2); margin-top: 4px; }
+  .stamp { margin-left: auto; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 5px 7px; border: 2px solid currentColor; border-radius: 6px; transform: rotate(5deg); text-align: center; line-height: 1.15; }
+  .stamp.free { color: var(--green); } .stamp.busy { color: var(--red); }
+  .tl { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 46px 1fr; margin: 8px 14px 14px 0; }
+  .hrs { position: relative; }
+  .hrs span { position: absolute; right: 8px; transform: translateY(-50%); font-family: var(--serif); font-size: 12px; color: var(--ink3); font-style: italic; }
+  .lane { position: relative; }
+  .gl { position: absolute; left: 0; right: 0; height: 1px; background: var(--rule); }
+  .margin { position: absolute; left: -6px; top: 0; bottom: 0; width: 1.5px; background: rgba(192,57,43,.35); }
+  .blk { position: absolute; left: 4px; right: 0; border-radius: 8px; padding: 4px 10px; font-size: 13px; line-height: 1.2; overflow: hidden; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+  .blk small { font-size: 11.5px; color: inherit; opacity: .72; font-variant-numeric: tabular-nums; }
+  .blk.class { background: var(--blue-bg); color: var(--blue); font-family: var(--serif); font-weight: 700; font-size: 14px; border-left: 4px solid var(--blue); border-radius: 3px 8px 8px 3px; }
+  .blk.class small { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-weight: 500; }
+  .blk.booked { background: repeating-linear-gradient(-45deg, rgba(110,90,70,.16) 0 1.5px, transparent 1.5px 7px); color: var(--ink2); border: 1px solid rgba(110,90,70,.2); }
+  .blk.mine { background: linear-gradient(100deg, rgba(255,211,77,.95), rgba(255,196,40,.9)); color: var(--mine-ink); font-weight: 800; border-radius: 4px; box-shadow: 0 2px 0 rgba(150,100,0,.2); transform: rotate(-.6deg); }
+  .blk.free { border: 1.5px dashed rgba(47,125,79,.45); color: var(--green); font-weight: 600; flex-direction: row; align-items: center; justify-content: space-between; background: rgba(255,255,255,.5); }
+  .blk.free:hover { background: rgba(47,125,79,.08); }
+  .blk.free .pen { font-family: var(--serif); font-style: italic; font-size: 13px; color: var(--red); font-weight: 600; white-space: nowrap; }
+  .blk.past { opacity: .4; }
+  .blk.free.past { border-color: transparent; background: repeating-linear-gradient(-45deg, rgba(110,90,70,.08) 0 1px, transparent 1px 5px); }
+  .now { position: absolute; left: -46px; right: 0; height: 0; border-top: 2px solid var(--red); z-index: 3; pointer-events: none; }
+  .now span { position: absolute; left: 4px; top: -9px; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; }
+
+  .controls { flex: none; display: flex; align-items: center; justify-content: space-between; padding-top: 6px; }
+  .round { width: 52px; height: 52px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; box-shadow: 0 2px 0 rgba(80,50,20,.18), 0 6px 14px -6px rgba(80,50,20,.35); }
+  .round:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(80,50,20,.18); }
+  .dots { display: flex; gap: 2px; }
+  .dots button { width: 52px; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .dots button i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .5; transition: .25s; }
+  .dots button[aria-current="true"] { color: var(--ink); }
+  .dots button[aria-current="true"] i { width: 22px; border-radius: 4px; opacity: 1; }
+  .dots button .me { color: #c48a00; }
+  .hint { text-align: center; font-family: var(--serif); font-style: italic; font-size: 13px; color: var(--ink2); margin-top: 2px; }
+
+  .scrim { position: fixed; inset: 0; background: rgba(40,25,10,.3); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 30; }
+  .sheet { position: fixed; z-index: 31; left: 10px; right: 10px; bottom: 10px; max-width: 440px; margin: 0 auto; background: var(--grain), var(--paper); border-radius: 18px; padding: 20px;
+    box-shadow: 0 20px 50px rgba(60,30,10,.35); transform: translateY(120%) rotate(2deg); transition: transform .4s cubic-bezier(.2,.9,.25,1.1); }
+  .open .scrim { opacity: 1; pointer-events: auto; } .open .sheet { transform: none; }
+  .sheet h3 { margin: 0; font-family: var(--serif); font-size: 24px; } .sheet p { margin: 4px 0 14px; color: var(--ink2); font-size: 14px; }
+  .opts { display: flex; gap: 8px; margin-bottom: 14px; }
+  .opts button { flex: 1; height: 46px; border-radius: 10px; border: 1.5px solid var(--ink); font-weight: 700; }
+  .opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .opts button:disabled { opacity: .3; }
+  .cta { width: 100%; height: 52px; border-radius: 12px; background: var(--red); color: #fff; font-family: var(--serif); font-size: 18px; font-weight: 700; box-shadow: 0 3px 0 #8a2418; }
+
+  @media (min-width: 1024px) {
+    body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; padding: 0 28px 20px; }
+    header { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+    .dayrow { grid-row: 1; grid-column: 1; margin-left: 280px; }
+    .dayrow h1 { flex: none; margin-right: 10px; }
+    .bar { grid-row: 1; grid-column: 1 / -1; }
+    .deck { height: calc(100vh - 110px); min-height: 620px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; margin: 14px 0 0; height: calc(100vh - 96px); }
+    .card { position: relative; height: 100%; cursor: default !important; }
+    .card:not(.top) .now { visibility: visible; }
+    .chead { flex-wrap: wrap; gap: 8px; padding: 12px; }
+    .polaroid { width: 44px; height: 50px; }
+    .chead h2 { font-size: 21px; }
+    .stamp { font-size: 9px; }
+    .chead > div:nth-child(2) { order: 3; width: 100%; }
+    .tl { grid-template-columns: 34px 1fr; margin-right: 10px; }
+    .now { left: -34px; }
+    .hrs span { font-size: 11px; right: 6px; }
+    .blk { font-size: 12px; padding: 3px 8px; }
+    .blk.class { font-size: 12.5px; }
+    .blk.free .pen { display: none; }
+    .controls, .hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="bar">
+      <span class="brand">Pod Booker</span>
+      <span class="live"><i></i>Live</span>
+      <span class="sp"></span>
+      <button class="ibtn" aria-label="My bookings" title="My bookings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 11.5h5"/></svg></button>
+      <button class="ibtn" aria-label="Account"><span class="av" id="av"></span></button>
+    </div>
+    <div class="dayrow">
+      <h1 id="day"></h1>
+      <button class="dbtn" aria-label="Previous day"><svg width="10" height="16" viewBox="0 0 10 16"><path d="M8 2 2 8l6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
+      <button class="tbtn">Today</button>
+      <button class="dbtn" aria-label="Next day"><svg width="10" height="16" viewBox="0 0 10 16"><path d="m2 2 6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
+    </div>
+  </header>
+  <main class="deck" id="deck" aria-label="Pods"></main>
+  <div class="controls">
+    <button class="round" id="prev" aria-label="Previous pod"><svg width="12" height="18" viewBox="0 0 12 18"><path d="M9 2 2 9l7 7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="dots" id="dots" role="tablist"></div>
+    <button class="round" id="next" aria-label="Next pod"><svg width="12" height="18" viewBox="0 0 12 18"><path d="m3 2 7 7-7 7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div class="hint">Flick the card aside for the next pod · tap a free slot to book</div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" role="dialog" aria-modal="true"><h3 id="shT"></h3><p id="shS"></p><div class="opts" id="opts"></div><button class="cta" id="cta">Book it</button></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const P = window.POD, $ = (s) => document.querySelector(s);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const kindOf = (b) => b.mine ? "mine" : (b.kind === "class" || b.kind === "recurring") ? "class" : "booked";
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("#day").textContent = P.day; $("#av").textContent = P.user.initials;
+  const deck = $("#deck");
+  let desk, list, cards, order; // order[0] = index (into list) of top card
+
+  function items(s) {
+    const out = []; let cur = P.OPEN;
+    const free = (a, b) => { if (a < P.NOW) { out.push({ a, b: Math.min(b, P.NOW), k: "free", past: true }); a = Math.min(b, P.NOW); } if (b > a) out.push({ a, b, k: "free" }); };
+    for (const b of P.forSpace(s.id)) { if (b.start > cur) free(cur, b.start); out.push({ a: b.start, b: b.end, k: kindOf(b), bk: b, past: b.end <= P.NOW }); cur = b.end; }
+    if (cur < P.CLOSE) free(cur, P.CLOSE);
+    return out;
+  }
+  function headHTML(s) {
+    const st = P.status(s.id);
+    return `<div class="chead"><div class="polaroid"><span style="background-image:url('${s.photo}')"></span></div>
+      <div><h2>${s.name}</h2><div class="meta">${s.capacity} seats · ${s.access}</div></div>
+      <div class="stamp ${st.busy ? "busy" : "free"}">${st.busy ? "In use" : "Free now"}<br>${st.busy ? "till " : "till "}${P.fmt(st.until, true)}</div></div>`;
+  }
+  function tlHTML(s, H) {
+    const y = (m) => ((m - P.OPEN) / (P.CLOSE - P.OPEN)) * H;
+    let lane = `<div class="margin"></div>`, hrs = "";
+    for (let m = 540; m < P.CLOSE; m += 60) { lane += `<div class="gl" style="top:${y(m)}px"></div>`; if (Math.abs(m - P.NOW) > 14) hrs += `<span style="top:${y(m)}px">${((m / 60 | 0) + 11) % 12 + 1}${desk ? "" : m < 720 ? " am" : " pm"}</span>`; }
+    for (const it of items(s)) {
+      const h = y(it.b) - y(it.a), css = `top:${y(it.a) + 1.5}px;height:${h - 3}px`, cls = `blk ${it.k}${it.past ? " past" : ""}`, time = h > 32 ? `<small>${P.range(it.a, it.b)}</small>` : "";
+      if (it.k === "free") {
+        if (it.past) lane += `<div class="${cls}" style="${css}"></div>`;
+        else if (!s.studentCanBook) lane += `<div class="${cls}" style="${css}"><span>Free ${time}</span></div>`;
+        else lane += `<button class="${cls}" style="${css}" data-book data-a="${it.a}" data-b="${it.b}" aria-label="Book ${s.name} ${P.range(it.a, it.b)}"><span>Free ${time}</span><span class="pen">+ book</span></button>`;
+      } else lane += `<div class="${cls}" style="${css}"><span>${it.k === "mine" ? "★ Yours" : it.k === "booked" ? "Booked" : esc(it.bk.title)}</span>${time}</div>`;
+    }
+    lane += `<div class="now" style="top:${y(P.NOW)}px"><span>${P.fmt(P.NOW, true)}</span></div>`;
+    return `<div class="hrs">${hrs}</div><div class="lane">${lane}</div>`;
+  }
+
+  function build() {
+    desk = innerWidth >= 1024;
+    list = desk ? P.spaces : P.pods;
+    const topIdx = order && !desk && list === P.pods ? order[0] : list.findIndex((s) => s.short === "215");
+    deck.innerHTML = "";
+    cards = list.map((s, i) => {
+      const c = document.createElement("article");
+      c.className = "card"; c.dataset.i = i; c.setAttribute("aria-label", s.name);
+      c.innerHTML = headHTML(s) + `<div class="tl"></div>`;
+      deck.appendChild(c);
+      return c;
+    });
+    cards.forEach((c, i) => { const tl = c.querySelector(".tl"); tl.innerHTML = tlHTML(list[i], tl.clientHeight - 2); });
+    if (desk) { cards.forEach((c, i) => { c.style.transformOrigin = "50% 50%"; c.style.transform = `rotate(${[-.5, .4, -.3, .5, -.4, .3][i]}deg) translateY(${[4, 0, 6, 2, 0, 5][i]}px)`; }); return; }
+    order = list.map((_, i) => (topIdx + i) % list.length);
+    $("#dots").innerHTML = list.map((s, i) => `<button role="tab" data-i="${i}" aria-label="${s.name}">${s.short}${P.forSpace(s.id).some((b) => b.mine) ? '<span class="me" aria-label="has your booking">★</span>' : ""}<i></i></button>`).join("");
+    layout();
+  }
+
+  const TILT = [0, -2.2, 1.8, -1.2];
+  function layout() {
+    order.forEach((ci, k) => {
+      const c = cards[ci];
+      c.style.zIndex = 10 - k;
+      c.classList.toggle("top", k === 0);
+      c.setAttribute("aria-hidden", k !== 0);
+      c.style.transform = k === 0 ? "none" : `translateY(${k * 9}px) scale(${1 - k * 0.035}) rotate(${TILT[k] || 0}deg)`;
+    });
+    document.querySelectorAll("#dots button").forEach((b, i) => b.setAttribute("aria-current", i === order[0]));
+  }
+
+  // send top card off to one side, then tuck it at the back
+  let busy = false;
+  function flick(dir, fromX = 0) {
+    if (busy) return; busy = true;
+    const c = cards[order[0]], w = deck.clientWidth;
+    c.classList.remove("drag");
+    c.style.transition = reduced ? "none" : "transform .32s cubic-bezier(.3,.6,.4,1)";
+    c.style.transform = `translateX(${dir * (w + 80)}px) translateY(-20px) rotate(${dir * 22}deg)`;
+    setTimeout(() => {
+      order.push(order.shift());
+      c.style.zIndex = 0;
+      c.style.transition = "";
+      layout(); busy = false;
+    }, reduced ? 0 : 300);
+  }
+  function back() { // bring the bottom card back on top from the left
+    if (busy) return; busy = true;
+    const ci = order.pop(); order.unshift(ci);
+    const c = cards[ci], w = deck.clientWidth;
+    c.style.transition = "none"; c.style.zIndex = 20;
+    c.style.transform = `translateX(${-(w + 80)}px) rotate(-18deg)`;
+    c.getBoundingClientRect();
+    c.style.transition = "";
+    layout(); setTimeout(() => (busy = false), reduced ? 0 : 320);
+  }
+  function goTo(i) {
+    if (i === order[0]) return;
+    const k = order.indexOf(i);
+    if (k === order.length - 1) return back();
+    // rotate the deck so card i is on top: earlier cards fan out quickly to the back
+    let n = 0;
+    const step = () => { flick(-1); if (++n < k) setTimeout(step, reduced ? 0 : 330); };
+    if (!busy) step();
+  }
+
+  // drag the top card
+  let drag = null;
+  deck.addEventListener("pointerdown", (e) => {
+    if (desk || busy) return;
+    const c = e.target.closest(".card.top"); if (!c) return;
+    drag = { c, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false, lx: e.clientX, t: performance.now(), v: 0 };
+  });
+  deck.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved) { if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) { drag.moved = true; drag.c.setPointerCapture(drag.id); drag.c.classList.add("drag"); } else return; }
+    const now = performance.now(); drag.v = (e.clientX - drag.lx) / Math.max(1, now - drag.t); drag.lx = e.clientX; drag.t = now;
+    drag.c.style.transform = `translateX(${dx}px) translateY(${dy * 0.15}px) rotate(${dx / 18}deg)`;
+    // the card underneath rises as you pull
+    const p = Math.min(1, Math.abs(dx) / 140), under = cards[order[1]];
+    under.style.transition = "none";
+    under.style.transform = `translateY(${9 - 9 * p}px) scale(${0.965 + 0.035 * p}) rotate(${TILT[1] * (1 - p)}deg)`;
+  });
+  const up = (e) => {
+    if (!drag) return; const d = drag; drag = null;
+    cards[order[1]].style.transition = "";
+    if (!d.moved) return;
+    deck.dataset.dragged = 1; setTimeout(() => delete deck.dataset.dragged, 30);
+    const dx = e.clientX - d.x;
+    if (Math.abs(dx) > 100 || Math.abs(d.v) > 0.6) flick(Math.sign(dx || d.v));
+    else { d.c.classList.remove("drag"); layout(); } // spring back
+  };
+  deck.addEventListener("pointerup", up); deck.addEventListener("pointercancel", up);
+
+  $("#next").onclick = () => flick(-1);
+  $("#prev").onclick = back;
+  $("#dots").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goTo(+b.dataset.i); });
+  addEventListener("keydown", (e) => { if (desk) return; if (e.key === "ArrowRight") flick(-1); if (e.key === "ArrowLeft") back(); });
+
+  // booking sheet
+  let pend;
+  deck.addEventListener("click", (e) => {
+    if (deck.dataset.dragged) return;
+    const b = e.target.closest("[data-book]"); if (!b) return;
+    const c = b.closest(".card"); if (!desk && !c.classList.contains("top")) return;
+    const s = list[+c.dataset.i], a = +b.dataset.a, end = +b.dataset.b;
+    pend = { s, a, max: Math.min(120, end - a), len: Math.min(60, end - a) };
+    $("#shT").textContent = s.name; $("#shS").textContent = `${P.dayShort} · free ${P.range(a, end)}`;
+    drawOpts(); document.body.classList.add("open");
+  });
+  function drawOpts() { $("#opts").innerHTML = [30, 60, 90, 120].map((m) => `<button data-m="${m}" aria-pressed="${m === pend.len}" ${m > pend.max ? "disabled" : ""}>${m < 60 ? m + "m" : m / 60 + "h"}</button>`).join(""); $("#cta").textContent = `Book ${P.range(pend.a, pend.a + pend.len)}`; }
+  $("#opts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { pend.len = +b.dataset.m; drawOpts(); } });
+  $("#scrim").onclick = () => document.body.classList.remove("open");
+  $("#cta").onclick = () => { $("#cta").textContent = "✓ Pencilled in (mock)"; setTimeout(() => document.body.classList.remove("open"), 800); };
+
+  build();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(build, 120); });
+})();
+</script>
+</body>
+</html>

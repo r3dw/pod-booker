@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 · Departure Board</title>
+<meta name="description" content="A dark split-flap departure board: each pod is a row of flap tiles (pod, status, until, next) under a blinking 11:10 clock, with a per-pod half-hour timeline set in the same board style.">
+<script src="data.js"></script>
+<style>
+  :root {
+    --bg: #0c0c0d;
+    --panel: #121214;
+    --tile: #1d1d20;
+    --tile-2: #252529;
+    --amber: #ffb43a;
+    --green: #4fe08f;
+    --red: #ff6a4d;
+    --white: #f2efe6;
+    --dim: #6e6c66;
+    --tw: 14px;   /* tile width */
+    --th: 24px;   /* tile height */
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: radial-gradient(120% 60% at 50% 0%, #1b1b1e 0%, var(--bg) 60%); color: var(--white); font-family: var(--mono); min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .page { max-width: 640px; margin: 0 auto; padding: 12px 12px 30px; }
+
+  /* tiles */
+  .tiles { display: inline-flex; gap: 2px; vertical-align: middle; }
+  .t { position: relative; width: var(--tw); height: var(--th); background: linear-gradient(180deg, var(--tile-2) 0 50%, var(--tile) 50% 100%); border-radius: 2.5px;
+    display: grid; place-items: center; font-weight: 700; font-size: calc(var(--th) * .58); color: var(--amber); line-height: 1; overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 1px 0 rgba(0,0,0,.6); }
+  .t::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,0,0,.75); box-shadow: 0 1px 0 rgba(255,255,255,.04); }
+  .t.flip { animation: flip .07s linear; }
+  @keyframes flip { 0% { transform: scaleY(1); } 50% { transform: scaleY(.15); } 100% { transform: scaleY(1); } }
+  .g .t { color: var(--green); }
+  .r .t { color: var(--red); }
+  .w .t { color: var(--white); }
+  .d .t { color: var(--dim); }
+
+  /* top bar */
+  .top { display: flex; align-items: center; gap: 10px; padding: 4px 2px 12px; font-family: var(--sans); }
+  .top .name { font-weight: 700; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: var(--white); }
+  .top .live { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--green); letter-spacing: .1em; margin-left: auto; }
+  .top .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: blink 1.4s steps(2, start) infinite; }
+  .top .av { width: 44px; height: 44px; border-radius: 6px; background: var(--tile); display: grid; place-items: center; font-family: var(--mono); font-weight: 700; color: var(--white); border: 1px solid #2c2c31; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .board { background: var(--panel); border: 1px solid #222226; border-radius: 14px; padding: 14px 12px 12px; box-shadow: 0 20px 50px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.04); }
+  .bhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #26262a; }
+  .bhead .lbl { font-size: 10px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; margin-bottom: 6px; }
+  .clock { --tw: 26px; --th: 40px; display: flex; align-items: center; gap: 2px; }
+  .clock .colon { width: 10px; display: grid; gap: 8px; justify-items: center; }
+  .clock .colon i { width: 5px; height: 5px; border-radius: 1px; background: var(--amber); animation: blink 1s steps(2, start) infinite; }
+  .date { --tw: 14px; --th: 22px; }
+
+  .daynav { display: flex; gap: 6px; margin: 12px 0 2px; }
+  .daynav button { min-height: 44px; min-width: 44px; padding: 0 12px; background: var(--tile); border: 1px solid #2c2c31; border-radius: 6px; color: var(--white); font-weight: 700; font-size: 12px; letter-spacing: .14em; display: grid; place-items: center; }
+  .daynav button svg { width: 16px; height: 16px; }
+  .daynav .today { flex: 1; color: var(--amber); }
+  .daynav .mine { color: var(--green); }
+  .daynav button:hover { background: #26262a; }
+
+  .cols, .row { display: grid; grid-template-columns: var(--c-pod) var(--c-st) var(--c-un) var(--c-nx) var(--c-nm, 0); column-gap: 10px; align-items: center; }
+  :root { --c-pod: calc(var(--tw) * 3 + 4px); --c-st: calc(var(--tw) * 6 + 10px); --c-un: calc(var(--tw) * 5 + 8px); --c-nx: calc(var(--tw) * 5 + 8px); }
+  .cols { font-size: 9.5px; letter-spacing: .16em; color: var(--dim); padding: 12px 0 6px; text-transform: uppercase; }
+  .row { padding: 8px 0 0; border-top: 1px solid #1f1f23; position: relative; cursor: pointer; }
+  .row:first-of-type { border-top: 0; }
+  .rowwrap { border-top: 1px solid #1f1f23; padding-bottom: 8px; }
+  .rowwrap:first-child { border-top: 0; }
+  .rowwrap .row { border-top: 0; }
+  .sub { font-family: var(--mono); font-size: 11px; color: #a9a59a; margin-top: 6px; display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub b { color: var(--white); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .sub .yours { color: #0c0c0d; background: var(--green); padding: 1px 5px; border-radius: 3px; font-weight: 700; letter-spacing: .06em; }
+  .rowwrap.mine { box-shadow: inset 3px 0 0 var(--green); margin-left: -12px; padding-left: 12px; }
+
+  /* timeline */
+  .tlb { margin-top: 14px; }
+  .tlb h2 { font-family: var(--mono); font-size: 10px; letter-spacing: .18em; color: var(--dim); font-weight: 400; margin: 0 0 8px; text-transform: uppercase; display: flex; justify-content: space-between; }
+  .tgrid { display: grid; grid-template-columns: 34px repeat(17, 1fr); gap: 2px; align-items: center; }
+  .tgrid .hr { font-size: 9.5px; color: var(--dim); text-align: left; white-space: nowrap; overflow: visible; height: 14px; }
+  .tgrid .hr.nowh { color: var(--amber); }
+  .tgrid .pl { font-size: 12px; font-weight: 700; color: var(--white); }
+  .c { height: 30px; border-radius: 2.5px; display: grid; place-items: center; font-weight: 700; font-size: 11px; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, var(--tile-2) 0 50%, var(--tile) 50% 100%); color: #4c4b47; }
+  .c::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,0,0,.7); }
+  .c.free { color: #5c5a54; }
+  .c.free:hover, .c.free:focus-visible { outline: 1px solid var(--amber); color: var(--amber); }
+  .c.sel { background: var(--amber); color: #0c0c0d; }
+  .c.class { color: #0c0c0d; background: linear-gradient(180deg, #ffc35e 0 50%, var(--amber) 50%); }
+  .c.session { color: #0c0c0d; background: linear-gradient(180deg, #ffd9a0 0 50%, #f2c27e 50%); }
+  .c.booked { color: var(--amber); background: linear-gradient(180deg, #3a2f1c 0 50%, #33291a 50%); }
+  .c.mine { color: #0c0c0d; background: linear-gradient(180deg, #7cf0ae 0 50%, var(--green) 50%); }
+  .c.past { opacity: .32; }
+  .c.nowc { box-shadow: inset 0 -3px 0 var(--red); }
+  .tkey { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 10.5px; color: #a9a59a; }
+  .tkey span { display: inline-flex; align-items: center; gap: 5px; }
+  .tkey .c { width: 16px; height: 18px; font-size: 9px; display: inline-grid; }
+  .nowtag { color: var(--red); }
+
+  /* sheet */
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; transform: translateY(calc(100% + 40px)); transition: transform .3s cubic-bezier(.2,.9,.2,1); }
+  .sheet.open { transform: none; }
+  .sheet .in { max-width: 640px; margin: 0 auto; background: var(--panel); border: 1px solid #2c2c31; border-bottom: 0; border-radius: 16px 16px 0 0; padding: 16px 14px 20px; box-shadow: 0 -20px 50px rgba(0,0,0,.6); }
+  .sheet .lbl { font-size: 10px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; }
+  .sheet .big { --tw: 20px; --th: 32px; margin: 8px 0 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .sheet .acts { display: flex; gap: 8px; }
+  .sheet .acts button { flex: 1; min-height: 48px; border-radius: 8px; background: var(--tile); border: 1px solid #2c2c31; font-weight: 700; letter-spacing: .14em; font-size: 13px; }
+  .sheet .acts .ok { background: var(--amber); color: #0c0c0d; border-color: var(--amber); }
+
+  .roomrow { display: none !important; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  @media (min-width: 1024px) {
+    :root { --tw: 22px; --th: 34px; --c-nm: calc(var(--tw) * 22 + 42px); }
+    .roomrow { display: block !important; }
+    .page { max-width: 1360px; padding: 22px 32px 30px; }
+    .board { padding: 20px 24px 18px; }
+    .clock { --tw: 34px; --th: 52px; }
+    .date { --tw: 20px; --th: 30px; }
+    .daynav { justify-content: flex-start; }
+    .daynav .today { flex: 0 0 auto; padding: 0 24px; }
+    .daynav .mine { margin-left: auto; }
+    :root { --c-pod: calc(var(--tw) * 4 + 6px); }
+    .cols, .row { column-gap: 22px; }
+    .rowwrap { padding-bottom: 8px; }
+    .sub { display: none; }
+    .rowwrap.mine { margin-left: -24px; padding-left: 24px; }
+    .deskonly { display: block !important; }
+    .tlb { margin-top: 22px; }
+    .tgrid { grid-template-columns: 110px repeat(17, 1fr); gap: 3px; }
+    .c { height: 32px; font-size: 13px; }
+    .tgrid .pl { font-size: 13px; }
+    .tgrid .hr { font-size: 11px; }
+  }
+  .deskonly { display: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <span class="name">Pod Booker</span>
+    <span class="live"><i></i>LIVE</span>
+    <span class="av" id="av" title="Alex Kim">AK</span>
+  </div>
+
+  <section class="board" aria-label="Pod status board">
+    <div class="bhead">
+      <div>
+        <div class="lbl" id="where">Study pods</div>
+        <div class="date tiles" id="date"></div>
+      </div>
+      <div>
+        <div class="lbl" style="text-align:right">Local time</div>
+        <div class="clock" id="clock" aria-label="11:10 AM"></div>
+      </div>
+    </div>
+    <div class="daynav">
+      <button aria-label="Previous day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="today">TODAY</button>
+      <button aria-label="Next day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="mine">MY BOOKINGS</button>
+    </div>
+    <div class="cols"><span id="podcol">Pod</span><span>Status</span><span>Until</span><span>Next</span><span class="deskonly">Now / next booking</span></div>
+    <div id="rows"></div>
+
+    <div class="tlb">
+      <h2><span>Half-hour board · 8:30–5:00</span><span class="nowtag">▮ now 11:10</span></h2>
+      <div class="tgrid" id="tgrid"></div>
+      <div class="tkey">
+        <span><i class="c class">C</i>Class</span>
+        <span><i class="c session">S</i>Session</span>
+        <span><i class="c booked">■</i>Booked</span>
+        <span><i class="c mine">★</i>Yours</span>
+        <span><i class="c free">·</i>Free · tap</span>
+        <span><i class="c past booked">■</i>Past</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Book a slot">
+  <div class="in">
+    <div class="lbl">Boarding · confirm booking</div>
+    <div class="big" id="big"></div>
+    <div class="acts"><button id="cx">CANCEL</button><button class="ok" id="ok">BOOK</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const P = window.POD;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mq = window.matchMedia("(min-width:1024px)");
+  const kindOf = (b) => b.mine ? "mine" : b.kind === "class" ? "class" : b.kind === "recurring" ? "session" : "booked";
+  const split = (t) => { const m = t.match(/^(.*?) \((.*)\)$/); return m ? [m[1], m[2]] : [t, ""]; };
+  const hm = (m) => { const s = P.fmt(m, true); return s.length < 5 ? " " + s : s; };
+
+  function tiles(str, len, cls = "") {
+    str = String(str).toUpperCase();
+    if (len) str = str.slice(0, len).padEnd(len, " ");
+    return `<span class="tiles ${cls}" aria-label="${str.trim()}">${[...str].map((c) => `<span class="t" data-c="${c === " " ? "&nbsp;" : c}">${c === " " ? "&nbsp;" : c}</span>`).join("")}</span>`;
+  }
+
+  document.getElementById("av").textContent = P.user.initials;
+  // "THU 19 NOV"
+  const [dow, md] = P.day.split(", ");
+  const [mon, dd] = md.split(" ");
+  document.getElementById("date").outerHTML = `<span class="date">${tiles(dow.slice(0, 3), 3, "w")} ${tiles(dd, 2, "w")} ${tiles(mon.slice(0, 3), 3, "w")}</span>`;
+  const [ch, cm] = P.fmt(P.NOW, true).padStart(5, "0").split(":");
+  document.getElementById("clock").innerHTML = `${tiles(ch, 2)}<span class="colon" aria-hidden="true"><i></i><i></i></span>${tiles(cm, 2)}${tiles(P.NOW < 720 ? "AM" : "PM", 2, "d")}`;
+
+  function render() {
+    const desk = mq.matches;
+    const spaces = desk ? P.spaces : P.pods;
+    document.getElementById("podcol").textContent = desk ? "Space" : "Pod";
+    document.getElementById("where").textContent = desk ? "Language Center · All spaces" : "Study pods";
+    let rows = "";
+    for (const s of spaces) {
+      const st = P.status(s.id);
+      const list = P.forSpace(s.id);
+      const next = st.busy ? list.find((b) => b.start >= st.until) : list.find((b) => b.start > P.NOW);
+      const mine = list.find((b) => b.mine);
+      const label = desk ? (s.kind === "room" ? "R" : "P") + s.short : s.short;
+      const stat = st.busy ? tiles("IN USE", 6, "r") : tiles("FREE", 6, "g");
+      const nowName = st.busy ? (st.booking.mine ? "YOU" : split(st.booking.title)[0]) : "";
+      const nextName = next ? (next.mine ? "YOUR BOOKING" : split(next.title)[0]) : "OPEN TO CLOSE";
+      const nm = desk ? `<span>${tiles(st.busy ? "NOW " + nowName : "NEXT " + nextName, 22, st.busy ? "" : "d")}</span>` : "";
+      let sub = st.busy
+        ? `<span>Now:</span><b>${nowName === "Booked" ? "Booked" : nowName}</b>${next ? `<span>· next ${next.mine ? "yours" : split(next.title)[0]} ${P.fmt(next.start, true)}</span>` : ""}`
+        : `<span>Next:</span><b>${next ? (next.mine ? "Your booking" : split(next.title)[0]) : "Free to close"}</b>${next ? `<span>${P.range(next.start, next.end)}</span>` : ""}`;
+      if (mine) sub = `<span class="yours">★ YOURS</span><b>${P.range(mine.start, mine.end)}</b>`;
+      rows += `<div class="rowwrap${mine ? " mine" : ""}${s.kind === "room" ? " roomrow" : ""}" data-s="${s.id}">
+        <div class="row">${tiles(label, desk ? 4 : 3, "w")}${stat}${tiles(hm(st.until), 5)}${tiles(next ? hm(next.start) : "--:--", 5, next && next.mine ? "g" : "")}${nm}</div>
+        <div class="sub">${sub}</div></div>`;
+    }
+    document.getElementById("rows").innerHTML = rows;
+
+    // timeline board
+    let g = `<span></span>`;
+    for (let m = P.OPEN; m < P.CLOSE; m += 30) {
+      const lab = m % 60 === 0 ? String(((Math.floor(m / 60) + 11) % 12) + 1) : "";
+      const isNow = m <= P.NOW && P.NOW < m + 30;
+      g += `<span class="hr${isNow ? " nowh" : ""}">${desk && m === P.OPEN ? "8:30" : lab}</span>`;
+    }
+    for (const s of spaces) {
+      g += `<span class="pl">${desk ? s.name.toUpperCase() : s.short}</span>`;
+      for (const sl of P.slots(s.id)) {
+        const k = sl.booking ? kindOf(sl.booking) : "free";
+        const ch = { class: "C", session: "S", booked: "■", mine: "★", free: "·" }[k];
+        const past = sl.past ? " past" : "";
+        const nowc = sl.start <= P.NOW && P.NOW < sl.end ? " nowc" : "";
+        const tip = sl.booking ? `${sl.booking.title}, ${P.range(sl.booking.start, sl.booking.end)}` : `Free ${P.range(sl.start, sl.end)}`;
+        if (k === "free" && sl.start >= P.NOW) g += `<button class="c free${nowc}" data-s="${s.id}" data-t="${sl.start}" aria-label="Book ${s.name} ${P.fmt(sl.start)}" title="${tip}">${ch}</button>`;
+        else g += `<span class="c ${k}${past}${nowc}" title="${tip}">${ch}</span>`;
+      }
+    }
+    document.getElementById("tgrid").innerHTML = g;
+  }
+
+  // split-flap settle animation: each tile cycles a few characters, staggered, done by ~900 ms
+  const CHARS = "ABCDEFGHIJKLMNOPRSTUVWXYZ0123456789:-";
+  function flapAll(root) {
+    if (reduce) return;
+    const ts = root.querySelectorAll(".t");
+    ts.forEach((t, i) => {
+      const final = t.dataset.c;
+      const steps = 3 + Math.floor(Math.random() * 6);
+      const delay = Math.min(350, (i % 24) * 12);
+      let n = 0;
+      t.textContent = CHARS[Math.floor(Math.random() * CHARS.length)];
+      setTimeout(function tick() {
+        t.classList.remove("flip"); void t.offsetWidth; t.classList.add("flip");
+        if (++n >= steps) { t.innerHTML = final; return; }
+        t.textContent = CHARS[Math.floor(Math.random() * CHARS.length)];
+        setTimeout(tick, 60);
+      }, delay);
+    });
+  }
+
+  render();
+  flapAll(document);
+  mq.addEventListener("change", () => { render(); });
+
+  // booking sheet
+  const sheet = document.getElementById("sheet");
+  function openSheet(id, t) {
+    const s = P.spaces.find((x) => x.id === id);
+    const nxt = P.forSpace(id).find((b) => b.start > t);
+    const end = Math.min(t + 60, nxt ? nxt.start : P.CLOSE);
+    const big = document.getElementById("big");
+    big.innerHTML = `${tiles(s.name, 8, "w")}${tiles(hm(t) + "-" + hm(end).trim(), 10)}`;
+    sheet.classList.add("open");
+    flapAll(big);
+  }
+  document.getElementById("tgrid").addEventListener("click", (e) => {
+    const c = e.target.closest(".c.free"); if (!c || c.tagName !== "BUTTON") return;
+    document.querySelectorAll(".c.sel").forEach((x) => x.classList.remove("sel"));
+    c.classList.add("sel"); openSheet(+c.dataset.s, +c.dataset.t);
+  });
+  document.getElementById("rows").addEventListener("click", (e) => {
+    const r = e.target.closest(".rowwrap"); if (!r) return;
+    const id = +r.dataset.s, w = P.freeWindows(id)[0];
+    if (w) openSheet(id, w.start);
+  });
+  const close = () => { sheet.classList.remove("open"); document.querySelectorAll(".c.sel").forEach((x) => x.classList.remove("sel")); };
+  document.getElementById("cx").addEventListener("click", close);
+  document.getElementById("ok").addEventListener("click", () => { document.getElementById("ok").textContent = "BOOKED"; setTimeout(() => { close(); document.getElementById("ok").textContent = "BOOK"; }, 700); });
+})();
+</script>
+</body>
+</html>

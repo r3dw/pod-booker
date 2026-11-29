@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod Booker · round 2 design explorations</title>
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #f2f2f4; color: #18181b; }
+  header { padding: 28px 32px 8px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  header p { margin: 6px 0 0; color: #52525b; font-size: 14px; max-width: 70ch; }
+  h2 { margin: 28px 32px 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: #3f3f46; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; padding: 0 32px 12px; }
+  figure { margin: 0; background: #fff; border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px #0001, 0 4px 16px #0000000d; display: flex; flex-direction: column; gap: 10px; }
+  .phone { display: block; aspect-ratio: 390 / 844; border-radius: 14px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone img, .desk img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .desk { display: block; aspect-ratio: 1440 / 900; border-radius: 6px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone:hover, .desk:hover { outline: 2px solid #2563eb; }
+  figcaption { font-size: 13px; line-height: 1.35; display: flex; flex-direction: column; gap: 3px; }
+  figcaption span { color: #52525b; }
+  footer { padding: 16px 32px 32px; color: #71717a; font-size: 12px; }
+</style></head><body>
+<header>
+  <h1>Pod Booker: round 2</h1>
+  <p>Student view on a phone (390×844), with the desktop version (1440×900, all 6 spaces) below each. Same sample day in every concept: Thursday, Nov 19, now 11:10 AM; your booking is Pod 215, 1:30–2:30. Click a thumbnail to open the live page (try swiping in the one-at-a-time concepts, or narrow the window).</p>
+</header>
+<h2>One pod at a time on the phone, all six spaces on desktop · 12</h2><div class="grid">
+  <figure>
+    <a class="phone" href="01-reeded-doors.html" title="Open 01 · Reeded Doors">
+      <img src="thumbs/01-reeded-doors-phone.png" alt="">
+    </a>
+    <a class="desk" href="01-reeded-doors.html" title="Desktop view">
+      <img src="thumbs/01-reeded-doors-desktop.png" alt="">
+    </a>
+    <figcaption><b>01 · Reeded Doors</b><span>Each pod is a tall reeded-glass sliding door on a brushed-steel track; swipe to slide the next pod's door into place, with free-now orbs for every pod.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="02-glass-lake.html" title="Open 02 · Glass Lake">
+      <img src="thumbs/02-glass-lake-phone.png" alt="">
+    </a>
+    <a class="desk" href="02-glass-lake.html" title="Desktop view">
+      <img src="thumbs/02-glass-lake-desktop.png" alt="">
+    </a>
+    <figcaption><b>02 · Glass Lake</b><span>Refined glass carousel: light frosted pod cards over a softly blurred photo, a floating glass switcher whose lens slides, and free-now rings that fill with how long each pod stays free.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="03-arc-flow.html" title="Open 03 · Arc Flow">
+      <img src="thumbs/03-arc-flow-phone.png" alt="">
+    </a>
+    <a class="desk" href="03-arc-flow.html" title="Desktop view">
+      <img src="thumbs/03-arc-flow-desktop.png" alt="">
+    </a>
+    <figcaption><b>03 · Arc Flow</b><span>Pod cards ride a curved arc track like the curved wall at the pod entrance, rotating into focus as you drag, under a row of glowing free-now orbs, on charcoal with goldenrod and lake accents.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="04-story-glass.html" title="Open 04 · Stories, refined">
+      <img src="thumbs/04-story-glass-phone.png" alt="">
+    </a>
+    <a class="desk" href="04-story-glass.html" title="Desktop view">
+      <img src="thumbs/04-story-glass-desktop.png" alt="">
+    </a>
+    <figcaption><b>04 · Stories, refined</b><span>Full-screen pod stories in CLC brand colors: the pod photo behind reeded glass with a solid status plate and a countdown ring, the readable day agenda below, a labelled segment bar that doubles as the free-now strip; six story columns on desktop.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="05-peek-rings.html" title="Open 05 · Peek + Rings">
+      <img src="thumbs/05-peek-rings-phone.png" alt="">
+    </a>
+    <a class="desk" href="05-peek-rings.html" title="Desktop view">
+      <img src="thumbs/05-peek-rings-desktop.png" alt="">
+    </a>
+    <figcaption><b>05 · Peek + Rings</b><span>Airy, light brand look: a row of large free-now rings (Lake free, maroon in use, time inside) above a centered pod card with neighbors peeking, soft large radii and an arched photo top echoing the curved walls; six rings over six cards on desktop.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="06-swiss-carousel.html" title="Open 06 · Swiss, made practical">
+      <img src="thumbs/06-swiss-carousel-phone.png" alt="">
+    </a>
+    <a class="desk" href="06-swiss-carousel.html" title="Desktop view">
+      <img src="thumbs/06-swiss-carousel-desktop.png" alt="">
+    </a>
+    <figcaption><b>06 · Swiss, made practical</b><span>Typographic Swiss style made practical: Helvetica, strict grid, hairline rules and tabular figures with maroon as the single signal color; one pod per page in a swipe carousel driven by a typographic pod index with free-now lines; a 6-column timetable on desktop.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="07-editorial-glass.html" title="Open 07 · Editorial, made practical">
+      <img src="thumbs/07-editorial-glass-phone.png" alt="">
+    </a>
+    <a class="desk" href="07-editorial-glass.html" title="Desktop view">
+      <img src="thumbs/07-editorial-glass-desktop.png" alt="">
+    </a>
+    <figcaption><b>07 · Editorial, made practical</b><span>Round-1 Editorial made practical: a serif pod number and a one-line status in plain words over a clean, scannable sans timeline with tap-to-book times, pages sliding sideways inside a frosted reeded-glass card on warm sand, with round free-now stamps for every pod.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="08-board-vertical.html" title="Open 08 · Departure Board, readable">
+      <img src="thumbs/08-board-vertical-phone.png" alt="">
+    </a>
+    <a class="desk" href="08-board-vertical.html" title="Desktop view">
+      <img src="thumbs/08-board-vertical-desktop.png" alt="">
+    </a>
+    <figcaption><b>08 · Departure Board, readable</b><span>The split-flap departure board made readable: one tall board per pod that slides sideways, a flap row of every pod's status right now, big goldenrod and white characters on charcoal with Lake for free, and a half-hour list with full-size tap targets; six boards side by side on desktop.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="09-terminal-readable.html" title="Open 09 · Terminal, readable">
+      <img src="thumbs/09-terminal-readable-phone.png" alt="">
+    </a>
+    <a class="desk" href="09-terminal-readable.html" title="Desktop view">
+      <img src="thumbs/09-terminal-readable-desktop.png" alt="">
+    </a>
+    <figcaption><b>09 · Terminal, readable</b><span>The terminal concept made mainstream-readable: large monospace on a modern charcoal UI, goldenrod prompt, Lake for free, solid color blocks for the day, one pod per pane sliding sideways, a status line of free/busy dots for every pod and command chips; six panes tiled on desktop.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="10-rotunda.html" title="Open 10 · Rotunda">
+      <img src="thumbs/10-rotunda-phone.png" alt="">
+    </a>
+    <a class="desk" href="10-rotunda.html" title="Desktop view">
+      <img src="thumbs/10-rotunda-desktop.png" alt="">
+    </a>
+    <figcaption><b>10 · Rotunda</b><span>Circles from the CLC architecture: the four pods sit as round free-now nodes on a circular 'hallway' ring that you rotate (drag, tap or arrows) to bring a pod to the top; its timeline sits below on a glass panel whose top is a concentric arc. Soft sand and stone, sage and maple accents, maroon signal. Desktop: a six-node ring beside six timelines.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="11-interior-faithful.html" title="Open 11 · CLC Interior">
+      <img src="thumbs/11-interior-faithful-phone.png" alt="">
+    </a>
+    <a class="desk" href="11-interior-faithful.html" title="Desktop view">
+      <img src="thumbs/11-interior-faithful-desktop.png" alt="">
+    </a>
+    <figcaption><b>11 · CLC Interior</b><span>A friendly peek carousel in the CLC's actual 2007–08 palette: butter walls, peach cards with banquette-curved bottoms, honey-maple trim, sage seats and a maroon baseboard; a curved bench at the top holds one seat per pod as a glanceable free-now indicator. Desktop: the bench grows to six seats over six cards.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="12-maroon-sage-dark.html" title="Open 12 · Evening">
+      <img src="thumbs/12-maroon-sage-dark-phone.png" alt="">
+    </a>
+    <a class="desk" href="12-maroon-sage-dark.html" title="Desktop view">
+      <img src="thumbs/12-maroon-sage-dark-desktop.png" alt="">
+    </a>
+    <figcaption><b>12 · Evening</b><span>Dark mode that blends brand and place: deep charcoal, maroon as the primary colour, sage for free, goldenrod for yours, maple for classes. Calm glowing free-now orbs for every pod, and reeded-glass cards that slide with subtle depth; the past collapses into one line so the rest of the day fits. Desktop: six reeded-glass columns.</span></figcaption>
+  </figure></div>
+<footer>Static mockups in design/explore2/ (round 1 is in design/explore/). Regenerate: node design/explore2/shoot.mjs && node design/explore2/make-index.mjs</footer>
+</body></html>

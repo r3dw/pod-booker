@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>09 · Terminal, readable</title>
+<meta name="description" content="The terminal concept made mainstream-readable: large monospace on a modern charcoal UI, goldenrod prompt, Lake for free, solid color blocks for the day, one pod per pane sliding sideways, a status line of free/busy dots for every pod and command chips; six panes tiled on desktop.">
+<style>
+  :root {
+    --bg: #1c1d1f;
+    --pane: #242528;
+    --pane-2: #2c2d30;
+    --edge: #38393c;
+    --grey: #58595B;
+    --text: #f2f2ef;
+    --dim: #a6a7aa;
+    --faint: #8a8b8f;
+    --gold: #EAAA00;
+    --lake: #007396;
+    --lake-t: #5cb8d6;
+    --maroon: #800000;
+    --maroon-t: #e08a8a;
+    --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 15px; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .app { height: 100dvh; display: flex; flex-direction: column; max-width: 540px; margin: 0 auto; padding: 0 12px calc(8px + env(safe-area-inset-bottom)); }
+
+  /* Title bar */
+  .top { display: flex; align-items: center; gap: 12px; padding: 12px 2px 8px; }
+  .disc { width: 44px; height: 44px; border-radius: 50%; background: #fff; flex: none; overflow: hidden; }
+  .disc img { width: 44px; height: 44px; display: block; }
+  .ttl { line-height: 1.25; min-width: 0; }
+  .ttl b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .ttl span { font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+  .top-r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--lake-t); }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--lake-t); box-shadow: 0 0 0 0 rgba(92,184,214,.5); animation: ping 2.2s infinite; }
+  @keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(92,184,214,0); } 100% { box-shadow: 0 0 0 0 rgba(92,184,214,0); } }
+  .me { width: 44px; height: 44px; border-radius: 12px; background: var(--pane-2); border: 1px solid var(--edge); font-weight: 700; color: var(--gold); }
+
+  /* Status line: every pod, free/busy dots */
+  .status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 0 8px; }
+  .status .room { display: none; }
+  .sbtn { min-height: 48px; border-radius: 12px; background: var(--pane); border: 1px solid var(--edge); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; transition: border-color .2s, background .2s; }
+  .sbtn .l1 { display: inline-flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 700; }
+  .sbtn .l2 { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .dot.free { background: var(--lake-t); box-shadow: 0 0 0 3px rgba(0,115,150,.35); }
+  .dot.busy { border: 2.5px solid var(--maroon-t); }
+  .sbtn[aria-current="true"] { border-color: var(--gold); background: var(--pane-2); }
+  .sbtn[aria-current="true"] .l1 { color: var(--gold); }
+
+  /* Date row */
+  .date { display: flex; align-items: center; gap: 6px; padding: 0 0 8px; }
+  .date .p { color: var(--gold); }
+  .date .d { flex: 1; font-size: 15.5px; white-space: nowrap; }
+  .date .d b { font-weight: 700; }
+  .ib { min-width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--edge); background: var(--pane); display: inline-grid; place-items: center; padding: 0 10px; color: var(--text); }
+  .ib svg { width: 16px; height: 16px; }
+
+  /* Panes */
+  .panes { flex: 1; min-height: 0; display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .panes::-webkit-scrollbar { display: none; }
+  .pane { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; min-height: 0; background: var(--pane); border: 1px solid var(--edge); border-radius: 16px; overflow: hidden; }
+  .pane.room { display: none; }
+  .pbar { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; background: var(--pane-2); border-bottom: 1px solid var(--edge); font-size: 13px; color: var(--dim); white-space: nowrap; }
+  .pbar b { color: var(--text); font-weight: 600; }
+  .pbar .sp { flex: 1; overflow: hidden; color: var(--faint); }
+  .pbody { flex: 1; overflow-y: auto; padding: 12px 14px 14px; scrollbar-width: thin; scrollbar-color: var(--grey) transparent; }
+  .cmd { min-height: 22px; white-space: pre; }
+  .cmd .p { color: var(--gold); }
+  .cmd .c { color: var(--text); font-weight: 600; }
+  .caret { display: inline-block; width: .6em; height: 1.1em; vertical-align: -3px; background: var(--gold); margin-left: 2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .out { transition: opacity .2s ease; }
+  .typing .out { opacity: 0; }
+  .kv { display: grid; grid-template-columns: 7ch 1fr; gap: 6px 10px; margin: 10px 0 12px; font-size: 15px; }
+  .kv dt { color: var(--dim); }
+  .kv dd { margin: 0; min-width: 0; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-weight: 700; }
+  .badge.free { background: var(--lake); color: #fff; }
+  .badge.busy { background: var(--maroon); color: #fff; }
+  .hl { color: var(--gold); }
+  .daymap { margin: 4px 0 2px; }
+  .daymap .cells { display: grid; grid-template-columns: repeat(17, 1fr); gap: 2px; height: 16px; }
+  .daymap .cells i { border-radius: 2px; background: #3a3b3f; }
+  .daymap .cells i.free { background: var(--lake); }
+  .daymap .cells i.booked { background: #8b8c90; }
+  .daymap .cells i.class, .daymap .cells i.session { background: var(--gold); }
+  .daymap .cells i.mine { background: var(--maroon); box-shadow: inset 0 0 0 1.5px var(--gold); }
+  .daymap .cells i.past { opacity: .3; }
+  .daymap .ax { display: flex; justify-content: space-between; color: var(--faint); font-size: 12px; margin-top: 3px; }
+  .daymap .nowmk { position: relative; height: 0; }
+  .daymap .nowmk span { position: absolute; top: -21px; width: 2px; height: 20px; background: var(--maroon-t); }
+  .sec { color: var(--faint); margin: 14px 0 6px; white-space: nowrap; overflow: hidden; }
+  .sec b { color: var(--dim); font-weight: 600; }
+
+  .rows { display: flex; flex-direction: column; gap: 6px; }
+  .r { display: grid; grid-template-columns: 6.4ch 1fr; gap: 10px; align-items: stretch; width: 100%; text-align: left; }
+  .r .t { padding-top: 12px; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .r .t small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 1px; }
+  .blk { min-height: 46px; border-radius: 10px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 15px; min-width: 0; }
+  .blk .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .blk .k { flex: none; font-size: 12px; color: inherit; opacity: .85; }
+  .blk.booked { background: #3a3b3f; color: var(--text); }
+  .blk.class { background: rgba(234,170,0,.12); color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); }
+  .blk.session { background: rgba(234,170,0,.08); color: var(--gold); box-shadow: inset 0 0 0 1.5px rgba(234,170,0,.7); border: 0; background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgba(234,170,0,.08) 6px 12px); }
+  .blk.mine { background: var(--maroon); color: #fff; box-shadow: inset 4px 0 0 var(--gold); font-weight: 700; }
+  .blk.free { background: var(--lake); color: #fff; font-weight: 600; }
+  .blk.free .k { opacity: 1; font-weight: 700; background: rgba(0,0,0,.22); padding: 4px 8px; border-radius: 6px; }
+  .r.free:hover .blk, .r.free.sel .blk { box-shadow: inset 0 0 0 2px var(--gold); }
+  .blk.pastfree { background: transparent; color: var(--faint); box-shadow: inset 0 0 0 1px var(--edge); }
+  .r.past { opacity: .45; }
+  .nowln { display: flex; align-items: center; gap: 8px; color: var(--maroon-t); font-size: 13px; margin: 2px 0; }
+  .nowln::after { content: ""; flex: 1; height: 0; border-top: 2px dashed var(--maroon-t); }
+  .chipsrow { display: none; }
+  .r.wrap { display: none; }
+  .legend { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--dim); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+
+  /* Command chips */
+  .cmdline { padding-top: 8px; }
+  .prompt { font-size: 14px; color: var(--dim); padding: 0 2px 6px; white-space: nowrap; overflow: hidden; }
+  .prompt .p { color: var(--gold); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--edge); background: var(--pane); color: var(--text); font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip .ar { color: var(--faint); }
+  .chip.pri { border-color: var(--gold); color: var(--gold); }
+  .chip.mine em { font-style: normal; background: var(--maroon); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 12px; }
+
+  /* Sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 540px; z-index: 11; background: var(--pane-2); border: 1px solid var(--edge); border-bottom: 0; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .open .scrim { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: none; }
+  .sheet .cmd { margin-bottom: 8px; }
+  .sheet h2 { margin: 4px 0 2px; font-size: 20px; }
+  .sheet p { margin: 0 0 12px; color: var(--dim); font-size: 13.5px; }
+  .durs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .durs button { flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid var(--edge); background: var(--pane); font-size: 15px; }
+  .durs button[aria-pressed="true"] { border-color: var(--lake-t); color: var(--lake-t); }
+  .durs button:disabled { opacity: .3; }
+  .sheet .go { width: 100%; min-height: 50px; border-radius: 12px; background: var(--gold); color: #1c1d1f; font-weight: 700; font-size: 16px; }
+  .sheet .cancel { width: 100%; min-height: 44px; margin-top: 6px; color: var(--dim); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--pane-2); border: 1px solid var(--gold); color: var(--text); padding: 12px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: .25s; z-index: 12; pointer-events: none; white-space: nowrap; }
+  .toast .p { color: var(--gold); }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Desktop: six panes tiled 3 × 2 */
+  @media (min-width: 1024px) {
+    body { overflow: auto; font-size: 14px; }
+    .app { max-width: none; height: auto; min-height: 100vh; padding: 0 20px 16px; }
+    .topbar { display: flex; align-items: center; gap: 16px; }
+    .top { flex: none; }
+    .date { flex: none; padding: 0; margin-left: 12px; }
+    .status { flex: 1; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; }
+    .status .room { display: flex; }
+    .sbtn { flex-direction: row; gap: 10px; cursor: default; }
+    .panes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; overflow: visible; margin-top: 10px; }
+    .pane.room { display: flex; }
+    .pbody { overflow: visible; padding: 8px 14px 10px; }
+    .kv { margin: 6px 0 8px; font-size: 14px; gap: 2px 10px; }
+    .sec { display: none; }
+    .daymap { margin: 2px 0 8px; }
+    .daymap .cells { height: 12px; }
+    .daymap .nowmk span { top: -16px; height: 15px; }
+    .daymap .ax { font-size: 11px; margin-top: 1px; }
+    .pbar { height: 30px; }
+    .sbtn { min-height: 44px; }
+    .sbtn .l1 { font-size: 15px; }
+    .sbtn .l2 { font-size: 12px; }
+    .sbtn .l2 .w { display: none; }
+    .rows { gap: 3px; }
+    .nowln { margin: 0; font-size: 12px; }
+    .r .t { padding-top: 5px; font-size: 13.5px; }
+    .r .t small { display: none; }
+    .blk { min-height: 28px; font-size: 13.5px; padding: 0 10px; border-radius: 8px; }
+    .r.free.half { display: none; }
+    .r.wrap { display: grid; }
+    .chipsrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 30px; padding: 3px 6px; border-radius: 8px; background: rgba(0,115,150,.18); box-shadow: inset 0 0 0 1px rgba(0,115,150,.6); }
+    .chipsrow .lbl { color: var(--lake-t); font-size: 12.5px; margin-right: 4px; }
+    .chipsrow button { min-height: 24px; padding: 0 7px; border-radius: 6px; background: var(--lake); color: #fff; font-size: 12.5px; font-weight: 600; }
+    .chipsrow button:hover { box-shadow: inset 0 0 0 2px var(--gold); }
+    .legend.ph, .cmdline .chips .nav { display: none; }
+    .cmdline { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
+    .prompt { padding: 0; }
+    .legend.dk { display: flex !important; margin: 0 0 0 auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+    .panes { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <header class="top">
+      <span class="disc"><img src="../brand/Chicago_Language_Center_Avatar_RGB.png" alt="Chicago Language Center"></span>
+      <div class="ttl"><b>pod-booker</b><span>Chicago Language Center</span></div>
+      <div class="top-r"><span class="live"><i></i>live</span><button class="me" aria-label="Alex Kim, account">ak</button></div>
+    </header>
+    <div class="date">
+      <span class="d"><span class="p">$</span> date <b>Thu Nov 19</b></span>
+      <button class="ib" aria-label="Previous day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button class="ib" aria-label="Next day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button class="ib" style="color:var(--gold)">today</button>
+    </div>
+    <nav class="status" id="status" aria-label="Every pod right now"></nav>
+  </div>
+
+  <main class="panes" id="panes"></main>
+
+  <div class="cmdline">
+    <div class="prompt"><span class="p">ak@clc</span>:~$ <span id="hint">tap a command</span><span class="caret"></span></div>
+    <div class="chips" id="chips"></div>
+    <div class="legend dk" id="legendDk" style="display:none"></div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" aria-label="Book">
+  <div class="cmd"><span class="p">$</span> <span class="c" id="shCmd"></span></div>
+  <h2 id="shTitle"></h2>
+  <p>max 2h · 1 upcoming booking · Thu Nov 19</p>
+  <div class="durs" id="durs"></div>
+  <button class="go" id="shGo">confirm ↵</button>
+  <button class="cancel" id="shCancel">cancel (esc)</button>
+</section>
+<div class="toast" id="toast"></div>
+
+<script src="../explore/data.js"></script>
+<script>
+(() => {
+  const P = window.POD;
+  const $ = (s) => document.querySelector(s);
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const DESK = matchMedia("(min-width:1024px)").matches;
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const t24 = (m) => P.fmt(m, true);
+  const kindOf = (b) => b.mine ? ["mine", "★ yours"] : b.kind === "class" ? ["class", "class"] : b.kind === "recurring" ? ["session", "session"] : ["booked", "booked"];
+  const slug = (s) => s.name.toLowerCase().replace(" ", "-");
+
+  // Status line
+  $("#status").innerHTML = P.spaces.map((s) => {
+    const st = P.status(s.id);
+    return `<button class="sbtn ${s.kind}" data-id="${s.id}" aria-label="${s.name}: ${st.busy ? "busy until " + P.fmt(st.until) : "free now"}">
+      <span class="l1"><span class="dot ${st.busy ? "busy" : "free"}"></span>${s.short}</span>
+      <span class="l2">${st.busy ? "<span class=\"w\">til </span>" + t24(st.until) : "free"}</span></button>`;
+  }).join("");
+
+  function blocks(id) {
+    const out = []; let c = P.OPEN;
+    const gap = (a, z) => {
+      if (z <= P.NOW) out.push({ start: a, end: z, free: true, past: true });
+      else if (a >= P.NOW) out.push({ start: a, end: z, free: true });
+      else { if (P.NOW - a >= 30) out.push({ start: a, end: P.NOW, free: true, past: true }); out.push({ start: P.NOW, end: z, free: true, now: true }); }
+    };
+    for (const b of P.forSpace(id)) {
+      if (b.start > c) gap(c, b.start);
+      out.push({ start: b.start, end: b.end, b, past: b.end <= P.NOW, now: b.start <= P.NOW && P.NOW < b.end });
+      c = b.end;
+    }
+    if (c < P.CLOSE) gap(c, P.CLOSE);
+    return out;
+  }
+
+  function pane(s, i) {
+    const st = P.status(s.id);
+    let state;
+    if (st.busy) state = `<span class="badge busy">■ busy</span> free at <span class="hl">${P.fmt(st.until)}</span>`;
+    else state = `<span class="badge free">● free</span> until <span class="hl">${st.until >= P.CLOSE ? "close" : P.fmt(st.until)}</span>`;
+    const nowWhat = st.busy ? (st.booking.mine ? "your booking" : st.booking.title) : (() => { const n = P.forSpace(s.id).find((b) => b.start === st.until); return n ? "next: " + (n.mine ? "your booking" : n.title) : "nothing else today"; })();
+
+    // day map: 17 colored cells
+    const cells = P.slots(s.id).map((sl) => {
+      const k = sl.booking ? kindOf(sl.booking)[0] : (sl.start >= Math.ceil(P.NOW / 30) * 30 ? "free" : "");
+      return `<i class="${k} ${sl.past ? "past" : ""}"></i>`;
+    }).join("");
+    const nowPct = (P.NOW - P.OPEN) / (P.CLOSE - P.OPEN) * 100;
+
+    let rows = "", nowDone = false;
+    for (const k of blocks(s.id)) {
+      if (!nowDone && (k.now || k.start >= P.NOW)) { rows += `<div class="nowln">── now ${P.fmt(P.NOW)}</div>`; nowDone = true; }
+      if (k.free && k.past) {
+        rows += `<div class="r past"><span class="t">${t24(k.start)}<small>${t24(k.end)}</small></span><span class="blk pastfree"><span class="nm">· free (past)</span></span></div>`;
+      } else if (k.free) {
+        const starts = [];
+        for (let m = Math.ceil(k.start / 30) * 30; m < k.end; m += 30) starts.push(m);
+        rows += starts.map((m) => `<button class="r free half" data-s="${s.id}" data-m="${m}" data-end="${k.end}" aria-label="Book ${s.name} at ${P.fmt(m)}"><span class="t">${t24(m)}<small>${t24(m + 30)}</small></span><span class="blk free"><span class="nm">free</span><span class="k">book ↵</span></span></button>`).join("");
+        rows += `<div class="r free wrap"><span class="t">${k.now ? "now" : t24(k.start)}</span><span class="chipsrow"><span class="lbl">free · book</span>${starts.map((m) => `<button data-s="${s.id}" data-m="${m}" data-end="${k.end}" aria-label="Book ${s.name} at ${P.fmt(m)}">${t24(m)}</button>`).join("")}</span></div>`;
+      } else {
+        const [cls, tag] = kindOf(k.b);
+        rows += `<div class="r ${k.past ? "past" : ""}"><span class="t">${t24(k.start)}<small>${t24(k.end)}</small></span><span class="blk ${cls}"><span class="nm">${esc(k.b.mine ? "your booking" : k.b.title)}</span><span class="k">${k.past ? "past" : k.now ? "now" : tag}</span></span></div>`;
+      }
+    }
+    return `<section class="pane ${s.kind}" data-id="${s.id}" aria-label="${s.name}">
+      <div class="pbar"><b>${i}:${slug(s)}</b><span class="sp"> ────────────────────────────────</span><span>${s.capacity} seats · ${s.access.toLowerCase()}</span></div>
+      <div class="pbody">
+        <div class="cmd"><span class="p">$</span> <span class="c" data-cmd="pods show ${s.short}">pods show ${s.short}</span></div>
+        <div class="out">
+          <dl class="kv"><dt>status</dt><dd>${state}</dd><dt>${st.busy ? "now" : "next"}</dt><dd>${esc(nowWhat.replace(/^next: /, ""))}</dd></dl>
+          <div class="daymap"><div class="cells">${cells}</div><div class="nowmk"><span style="left:${nowPct}%"></span></div><div class="ax"><span>8:30</span><span>11</span><span>1</span><span>3</span><span>5:00</span></div></div>
+          <div class="sec"># <b>today</b> ──────────────────────────────</div>
+          <div class="rows">${rows}</div>
+          <div class="legend ph"><span><i style="background:var(--lake)"></i>free</span><span><i style="background:#3a3b3f"></i>booked</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--gold)"></i>class / session</span><span><i style="background:var(--maroon);box-shadow:inset 3px 0 0 var(--gold)"></i>yours</span><span><i style="box-shadow:inset 0 0 0 1px var(--edge);opacity:.6"></i>past</span></div>
+        </div>
+      </div>
+    </section>`;
+  }
+  $("#panes").innerHTML = P.spaces.map((s, i) => pane(s, i)).join("");
+  $("#legendDk").innerHTML = document.querySelector(".legend.ph").innerHTML + `<span style="color:var(--maroon-t)">-- now ${P.fmt(P.NOW)}</span>`;
+
+  // Navigation
+  const pods = P.pods;
+  const panesEl = $("#panes");
+  const podPanes = [...panesEl.querySelectorAll(".pane.pod")];
+  let cur = -1;
+  function firstFree(id) { const w = P.freeWindows(id)[0]; return w ? w.start : null; }
+  function mark(i) {
+    if (i === cur) return;
+    cur = i;
+    document.querySelectorAll(".sbtn").forEach((b) => b.setAttribute("aria-current", +b.dataset.id === pods[i].id));
+    const ff = firstFree(pods[i].id);
+    $("#chips").innerHTML = `
+      <button class="chip nav" data-a="prev"><span class="ar">◂</span>prev</button>
+      <button class="chip nav" data-a="next">next<span class="ar">▸</span></button>
+      ${ff != null ? `<button class="chip pri" data-a="book" data-s="${pods[i].id}" data-m="${ff}">book ${pods[i].short} ${t24(ff)}</button>` : ""}
+      <button class="chip mine" data-a="mine">mine <em>1</em></button>
+      <button class="chip" data-a="help">help</button>`;
+    if (DESK) $("#chips").innerHTML = `<button class="chip mine" data-a="mine">mine <em>1</em></button><button class="chip" data-a="help">help</button>`;
+  }
+  function go(i, type = true) {
+    i = (i + pods.length) % pods.length;
+    panesEl.scrollTo({ left: podPanes[i].offsetLeft - panesEl.offsetLeft, behavior: type ? undefined : "instant" });
+    if (i !== cur) { mark(i); if (type) typeIn(podPanes[i], 320); }
+  }
+  let raf;
+  panesEl.addEventListener("scroll", () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const i = Math.round(panesEl.scrollLeft / (panesEl.clientWidth + 12));
+      if (i !== cur && i >= 0 && i < pods.length) { mark(i); typeIn(podPanes[i], 320); }
+    });
+  });
+  $("#status").addEventListener("click", (e) => { const b = e.target.closest(".sbtn.pod"); if (b && !DESK) go(pods.findIndex((p) => p.id === +b.dataset.id)); });
+
+  // Typed command (finishes well within 1 s)
+  function typeIn(root, ms) {
+    const el = root.querySelector("[data-cmd]");
+    if (RM || !el) return;
+    const full = el.dataset.cmd;
+    root.classList.add("typing");
+    const t0 = performance.now();
+    (function step(now) {
+      const n = Math.min(full.length, Math.ceil((now - t0) / ms * full.length));
+      el.textContent = full.slice(0, n);
+      if (n < full.length) requestAnimationFrame(step);
+      else root.classList.remove("typing");
+    })(t0);
+  }
+  go(1, false);
+  if (DESK) document.querySelectorAll(".pane").forEach((p, i) => typeIn(p, 300 + i * 70));
+  else typeIn(podPanes[1], 520);
+
+  
+
+  // Commands + booking sheet
+  let pick = null;
+  function openSheet(sid, m, end) {
+    const s = P.spaces.find((x) => x.id === sid);
+    if (end == null) end = P.freeWindows(sid).find((w) => w.start <= m && m < w.end).end;
+    const max = Math.min(120, end - m);
+    pick = { s, m, len: Math.min(60, max) };
+    $("#shCmd").textContent = `pods book ${s.short} --at ${t24(m)}`;
+    $("#shTitle").textContent = `${s.name} · ${P.fmt(m)}`;
+    $("#durs").innerHTML = [30, 60, 90, 120].map((d) => `<button data-d="${d}" ${d > max ? "disabled" : ""} aria-pressed="${d === pick.len}">${d < 60 ? d + "m" : d / 60 + "h"}</button>`).join("");
+    document.body.classList.add("open");
+  }
+  document.addEventListener("click", (e) => {
+    const r = e.target.closest("[data-m][data-end]");
+    if (r) return openSheet(+r.dataset.s, +r.dataset.m, +r.dataset.end);
+    const c = e.target.closest(".chip");
+    if (c) {
+      const a = c.dataset.a; $("#hint").textContent = c.textContent.trim().replace(/\s+/g, " ");
+      if (a === "prev") go(cur - 1);
+      if (a === "next") go(cur + 1);
+      if (a === "book") openSheet(+c.dataset.s, +c.dataset.m);
+      if (a === "mine") toast("Pod 215 · 1:30–2:30 PM (yours)");
+      if (a === "help") toast("swipe or tap a pod · tap a free block to book");
+    }
+    const d = e.target.closest("#durs button");
+    if (d && !d.disabled) { pick.len = +d.dataset.d; document.querySelectorAll("#durs button").forEach((x) => x.setAttribute("aria-pressed", x === d)); }
+  });
+  const close = () => document.body.classList.remove("open");
+  $("#scrim").onclick = close; $("#shCancel").onclick = close;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  function toast(t) { const el = $("#toast"); el.innerHTML = `<span class="p">›</span> ${esc(t)}`; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); }
+  $("#shGo").onclick = () => { close(); toast(`held ${slug(pick.s)} ${P.range(pick.m, pick.m + pick.len)} (mock)`); };
+})();
+</script>
+</body>
+</html>

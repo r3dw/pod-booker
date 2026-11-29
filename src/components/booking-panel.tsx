@@ -3,8 +3,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import {
-  CLOSE,
-  STEP,
   chicagoTime,
   dayOf,
   formatClock,
@@ -12,6 +10,7 @@ import {
   formatDuration,
   formatRange,
   minutesOf,
+  todayChicago,
 } from "@/lib/time";
 import type { Kind, Person, Profile, Slot, Space } from "@/lib/types";
 import { btn, btnDanger, btnPrimary, field, label } from "@/components/ui";
@@ -24,7 +23,8 @@ const KIND_LABEL: Record<Kind, string> = {
 };
 
 export type Selection =
-  | { type: "new"; space: Space; day: string; startMin: number }
+  /** A free stretch [a, b) on `day`; startMin preselects a start (desktop half-hour cells). */
+  | { type: "new"; space: Space; day: string; a: number; b: number; startMin?: number }
   | { type: "existing"; slot: Slot; space: Space }
   | { type: "walkin"; space: Space };
 
@@ -32,10 +32,50 @@ type Props = {
   selection: Selection;
   profile: Profile;
   slots: Slot[];
+  nowMs: number;
+  spaces: Space[];
   supabase: SupabaseClient;
   onClose: () => void;
   onChanged: () => void;
+  /** Open the My bookings sheet (from the "you already have a booking" notice). */
+  onOpenMine?: () => void;
+  /** Dev preview: no database; the upcoming-booking check uses these instead. */
+  demoUpcoming?: Upcoming[];
 };
+
+type Upcoming = { id: string; space_id: number; starts_at: string; ends_at: string };
+
+/** Upcoming personal reservations allowed at once (same numbers as create_booking). */
+const UPCOMING_LIMIT: Partial<Record<Profile["role"], number>> = { student: 1, instructor: 3 };
+
+/**
+ * The person's upcoming reservations, if they're at their limit (null while checking or
+ * when not limited). Lets the sheet say so before they try; the database still enforces it.
+ */
+function useAtLimit(profile: Profile, supabase: SupabaseClient, nowMs: number, demo?: Upcoming[]) {
+  const limit = UPCOMING_LIMIT[profile.role];
+  const [rows, setRows] = useState<Upcoming[] | null>(demo ?? null);
+  useEffect(() => {
+    if (!limit || demo) return;
+    let stale = false;
+    supabase
+      .from("bookings")
+      .select("id, space_id, starts_at, ends_at")
+      .eq("booked_for", profile.id)
+      .eq("status", "active")
+      .eq("kind", "reservation")
+      .gt("ends_at", new Date(nowMs).toISOString())
+      .order("starts_at")
+      .then(({ data }) => {
+        if (!stale && data) setRows(data as Upcoming[]);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [limit, demo, supabase, profile.id, nowMs]);
+  if (!limit || !rows) return null;
+  return rows.length >= limit ? rows : null;
+}
 
 export function BookingPanel(props: Props) {
   const { selection, onClose } = props;
@@ -47,11 +87,11 @@ export function BookingPanel(props: Props) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(42,37,32,.32)] sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-xl bg-white p-5 shadow-xl sm:rounded-xl dark:bg-zinc-900"
+        className="pb-sheet m-3 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] p-5"
         onClick={(e) => e.stopPropagation()}
       >
         {selection.type === "new" && <NewBooking {...props} selection={selection} />}
@@ -66,7 +106,7 @@ function PanelHeader({ title, subtitle, onClose }: { title: string; subtitle: st
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <h3 className="text-lg font-semibold">{title}</h3>
+        <h3 className="pb-title">{title}</h3>
         <p className="text-sm text-zinc-500">{subtitle}</p>
       </div>
       <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200" aria-label="Close">
@@ -87,29 +127,34 @@ function ErrorText({ error }: { error: string | null }) {
 
 // ---------------------------------------------------------------------------
 
-function NewBooking({ selection, profile, slots, supabase, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "new" }> }) {
-  const { space, day } = selection;
+function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onChanged, onOpenMine, demoUpcoming }: Props & { selection: Extract<Selection, { type: "new" }> }) {
+  const { space, day, a, b } = selection;
   const isStaff = profile.role === "staff";
+  const atLimit = useAtLimit(profile, supabase, nowMs, demoUpcoming);
   // Staff book in quarter hours; students and instructors in half hours.
-  const step = isStaff ? 15 : STEP;
-  // Staff can start at the slot they clicked or a quarter past it.
-  const startOptions = isStaff ? [selection.startMin, selection.startMin + 15] : [selection.startMin];
-  const [startMin, setStartMin] = useState(selection.startMin);
+  const step = isStaff ? 15 : 30;
+  // The current slot can still be booked (the database allows a start in the current step).
+  const nowMin = day === todayChicago() ? minutesOf(new Date(nowMs)) : 0;
+  const first = Math.max(Math.ceil(a / step) * step, Math.floor(nowMin / step) * step);
+  const advanceLimit = nowMs + 7 * 24 * 60 * 60 * 1000;
+  const starts: number[] = [];
+  for (let m = first; m + step <= b; m += step) {
+    if (!isStaff && chicagoTime(day, m).getTime() > advanceLimit) break;
+    starts.push(m);
+  }
+  const [chosenStart, setStartMin] = useState(
+    selection.startMin !== undefined && starts.includes(selection.startMin) ? selection.startMin : starts[0],
+  );
+  const startMin = starts.includes(chosenStart) ? chosenStart : starts[0];
 
-  // Longest possible: to the next booking in this space, closing time, or the role's
-  // limit (students 2 h, instructors 3 h; the database enforces the same).
-  const nextStart = slots
-    .filter((b) => b.space_id === space.id && dayOf(new Date(b.starts_at)) === day)
-    .map((b) => minutesOf(new Date(b.starts_at)))
-    .filter((m) => m > startMin)
-    .reduce((a, b) => Math.min(a, b), CLOSE);
+  // Longest possible: to the end of the free stretch, or the role's limit
+  // (students 2 h, instructors 3 h; the database enforces the same).
   const roleMax = profile.role === "student" ? 120 : profile.role === "instructor" ? 180 : Infinity;
-  const cap = Math.min(nextStart, startMin + roleMax);
+  const maxLen = startMin === undefined ? 0 : Math.min(b - startMin, roleMax);
   const durations: number[] = [];
-  for (let m = step; startMin + m <= cap; m += step) durations.push(m);
+  for (let m = step; m <= maxLen; m += step) durations.push(m);
 
   const [wanted, setDuration] = useState(60);
-  // Keep the chosen length valid when the start time changes.
   const duration = durations.includes(wanted) ? wanted : (durations.filter((m) => m <= wanted).at(-1) ?? durations[0] ?? step);
   const [kind, setKind] = useState<Kind>("reservation");
   const [title, setTitle] = useState("");
@@ -118,6 +163,7 @@ function NewBooking({ selection, profile, slots, supabase, onClose, onChanged }:
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
+    if (startMin === undefined) return;
     setBusy(true);
     setError(null);
     const { error } = await supabase.rpc("create_booking", {
@@ -133,80 +179,129 @@ function NewBooking({ selection, profile, slots, supabase, onClose, onChanged }:
     onChanged();
   }
 
+  const short = (m: number) => formatClock(m).replace(/ (AM|PM)$/, "");
+  const lengthLabel = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
+
   return (
     <>
-      <PanelHeader title={`Book ${space.name}`} subtitle={formatDay(day)} onClose={onClose} />
-      <div className="space-y-3">
-        {startOptions.length > 1 && (
-          <label className="block">
-            <span className={label}>Starts</span>
-            <select className={field} value={startMin} onChange={(e) => setStartMin(Number(e.target.value))}>
-              {startOptions.map((m) => (
-                <option key={m} value={m}>
-                  {formatClock(m)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="block">
-          <span className={label}>Time</span>
-          <select className={field} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-            {durations.map((m) => (
-              <option key={m} value={m}>
-                {formatClock(startMin)}–{formatClock(startMin + m)} ({formatDuration(m)})
-              </option>
+      <PanelHeader title={space.name} subtitle={`Free ${short(Math.max(a, first))}–${formatClock(b)} · ${formatDay(day)}`} onClose={onClose} />
+      {atLimit ? (
+        <div className="rounded-2xl bg-[#fdf3dc] p-4 text-sm text-[#5c4300]" role="status">
+          <p className="font-semibold">
+            {atLimit.length === 1 ? "You already have a booking:" : `You already have ${atLimit.length} upcoming bookings:`}
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {atLimit.map((r) => (
+              <li key={r.id}>
+                {spaces.find((x) => x.id === r.space_id)?.name ?? "A space"}, {formatDay(dayOf(new Date(r.starts_at)))}, {formatRange(r.starts_at, r.ends_at)}
+              </li>
             ))}
-          </select>
-        </label>
-
-        {isStaff && (
-          <>
-            <label className="block">
-              <span className={label}>Type</span>
-              <select className={field} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
-                <option value="reservation">Reservation</option>
-                <option value="walkin">Walk-in</option>
-                <option value="class">Class (one-off)</option>
-                <option value="recurring">Recurring session (one-off)</option>
-              </select>
-            </label>
-            {kind === "class" || kind === "recurring" ? (
-              <label className="block">
-                <span className={label}>Name (shown to everyone)</span>
-                <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. MPCS 51238 section" />
-              </label>
+          </ul>
+          <p className="mt-2">
+            {profile.role === "student"
+              ? "Students can have one upcoming booking at a time. Cancel it to book another."
+              : "Instructors can have three upcoming bookings at a time. Cancel one to book another."}
+          </p>
+        </div>
+      ) : starts.length === 0 ? (
+        <p className="text-sm text-zinc-600">This time can’t be booked anymore.</p>
+      ) : (
+        <div className="space-y-3">
+          <div>
+            <span className="pb-lab" id="start-lab">Start</span>
+            {starts.length <= 8 ? (
+              <div className="pb-chips" role="group" aria-labelledby="start-lab">
+                {starts.map((m) => (
+                  <button key={m} aria-pressed={m === startMin} onClick={() => setStartMin(m)}>
+                    {short(m)}
+                  </button>
+                ))}
+              </div>
             ) : (
-              <>
-                <div>
-                  <span className={label}>For</span>
-                  <PersonPicker
-                    supabase={supabase}
-                    value={person}
-                    onChange={setPerson}
-                    emptyLabel={kind === "walkin" ? "Someone without an account" : "Myself"}
-                  />
-                </div>
-                {kind === "walkin" && !person && (
-                  <label className="block">
-                    <span className={label}>Name note (staff only)</span>
-                    <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional" />
-                  </label>
-                )}
-              </>
+              <select className={field} aria-labelledby="start-lab" value={startMin} onChange={(e) => setStartMin(Number(e.target.value))}>
+                {starts.map((m) => (
+                  <option key={m} value={m}>
+                    {formatClock(m)}
+                  </option>
+                ))}
+              </select>
             )}
-          </>
-        )}
-      </div>
+          </div>
+          <div>
+            <span className="pb-lab" id="len-lab">Length</span>
+            {durations.length <= 8 ? (
+              <div className="pb-chips" role="group" aria-labelledby="len-lab">
+                {durations.map((m) => (
+                  <button key={m} aria-pressed={m === duration} onClick={() => setDuration(m)}>
+                    {lengthLabel(m)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <select className={field} aria-labelledby="len-lab" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+                {durations.map((m) => (
+                  <option key={m} value={m}>
+                    {formatDuration(m)} (until {formatClock(startMin + m)})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {isStaff && (
+            <>
+              <label className="block">
+                <span className={label}>Type</span>
+                <select className={field} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+                  <option value="reservation">Reservation</option>
+                  <option value="walkin">Walk-in</option>
+                  <option value="class">Class (one-off)</option>
+                  <option value="recurring">Recurring session (one-off)</option>
+                </select>
+              </label>
+              {kind === "class" || kind === "recurring" ? (
+                <label className="block">
+                  <span className={label}>Name (shown to everyone)</span>
+                  <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. MPCS 51238 section" />
+                </label>
+              ) : (
+                <>
+                  <div>
+                    <span className={label}>For</span>
+                    <PersonPicker
+                      supabase={supabase}
+                      value={person}
+                      onChange={setPerson}
+                      emptyLabel={kind === "walkin" ? "Someone without an account" : "Myself"}
+                    />
+                  </div>
+                  {kind === "walkin" && !person && (
+                    <label className="block">
+                      <span className={label}>Name note (staff only)</span>
+                      <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional" />
+                    </label>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       <ErrorText error={error} />
 
-      <div className="mt-5 flex justify-end gap-2">
-        <button className={btn} onClick={onClose}>
-          Cancel
+      <div className="mt-5">
+        {atLimit ? (
+          <button className="pb-cta" onClick={() => (onOpenMine ? onOpenMine() : onClose())}>
+            Open My bookings
+          </button>
+        ) : (
+        <button className="pb-cta" disabled={busy || startMin === undefined || durations.length === 0} onClick={submit}>
+          {busy ? "Booking…" : startMin === undefined ? "Book" : `Book ${short(startMin)}–${formatClock(startMin + duration)}`}
         </button>
-        <button className={btnPrimary} disabled={busy || durations.length === 0} onClick={submit}>
-          {busy ? "Booking…" : "Book"}
+        )}
+        <button className="pb-quiet" onClick={onClose}>
+          Not now
         </button>
       </div>
     </>

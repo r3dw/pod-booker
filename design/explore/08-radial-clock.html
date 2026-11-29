@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>08 · Day Rings</title>
+<meta name="description" content="A watch-face dial with one ring per pod sweeping 8:30 to 5:00; booked time is colored arcs, a hand marks now, and the next free windows are listed below.">
+<style>
+  :root {
+    --bg: #07080b;
+    --face: #101218;
+    --ink: #f4f2ec;
+    --muted: #9a9ca6;
+    --dim: #5d606b;
+    --track: #262934;
+    --class: #7ea6ff;
+    --recurring: #46d6c4;
+    --booked: #d9d5cb;
+    --mine: #ff9f2e;
+    --hand: #ff4f3d;
+    --free: #8be28f;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  body { min-height: 100vh; -webkit-font-smoothing: antialiased; background: radial-gradient(120% 60% at 50% 18%, #161923 0%, var(--bg) 60%); }
+  button { font: inherit; color: inherit; }
+  .app { max-width: 520px; margin: 0 auto; padding: 12px 16px 40px; }
+
+  header { display: flex; align-items: center; gap: 10px; }
+  .brand { font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--free); font-weight: 600; margin-left: auto; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--free); box-shadow: 0 0 10px var(--free); animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .icon-btn { min-width: 44px; height: 44px; border-radius: 22px; border: 1px solid #2a2d38; background: #12141b; cursor: pointer; display: inline-grid; place-items: center; padding: 0 12px; font-size: 13px; font-weight: 600; }
+  .avatar { width: 44px; padding: 0; background: linear-gradient(140deg, #ffb35c, #ff7a3d); color: #1b1006; border: 0; font-weight: 800; }
+
+  .dayrow { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; }
+  .dayrow h1 { flex: 1; margin: 0; text-align: center; white-space: nowrap; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
+  .dayrow h1 small { display: block; color: var(--muted); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; margin-bottom: 2px; }
+
+  .dialwrap { position: relative; margin: 4px auto 0; max-width: 380px; }
+  svg.dial { display: block; width: 100%; height: auto; overflow: visible; }
+  .dial text { font-family: inherit; }
+  .dial .hr { fill: var(--muted); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dial .lbl { fill: var(--ink); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+  .dial .seg { cursor: pointer; transition: stroke-width .15s, opacity .15s; }
+  .dial .seg:hover, .dial .seg.on { filter: brightness(1.15); }
+  .dial .hit { stroke: transparent; cursor: pointer; }
+  .dial .freeline { pointer-events: none; }
+  .dial .hit:hover + .freeline, .dial .freeline.on { stroke: var(--free); stroke-opacity: .9; }
+
+  .center { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+  .center .t { font-size: 34px; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .center .t sup { font-size: 11px; font-weight: 600; letter-spacing: .1em; margin-left: 2px; color: var(--muted); vertical-align: top; position: relative; top: 4px; }
+  .center .s { font-size: 10.5px; color: var(--muted); letter-spacing: .14em; text-transform: uppercase; margin-top: 4px; font-weight: 600; }
+
+  .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: var(--muted); margin: 0 0 16px; font-weight: 500; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 16px; height: 6px; border-radius: 3px; display: inline-block; }
+
+  .mine { display: flex; align-items: center; gap: 12px; background: linear-gradient(120deg, rgba(255,159,46,.18), rgba(255,159,46,.06)); border: 1px solid rgba(255,159,46,.45); border-radius: 18px; padding: 12px 14px; margin-bottom: 18px; }
+  .mine .k { font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--mine); font-weight: 700; }
+  .mine b { font-size: 16px; font-weight: 600; display: block; margin-top: 2px; }
+  .mine .icon-btn { margin-left: auto; }
+
+  h2 { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 10px; display: flex; justify-content: space-between; }
+  .list { display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: center; background: var(--face); border: 1px solid #1d2029; border-radius: 16px; padding: 10px 12px; transition: border-color .15s, background .15s; }
+  .row.on { border-color: #3a3f4f; background: #151821; }
+  .row .nm { display: flex; align-items: baseline; gap: 8px; }
+  .row .nm b { font-size: 15px; font-weight: 600; }
+  .row .nm small { font-size: 11px; color: var(--muted); }
+  .row .nm small.busy { color: #ffb4a8; }
+  .row .nm small.free { color: var(--free); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { min-height: 44px; padding: 0 11px; border-radius: 22px; border: 1px dashed #4a7a52; background: rgba(139,226,143,.06); color: #c7f3c9; font-size: 13px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
+  .chip:hover, .chip.on { background: rgba(139,226,143,.18); border-style: solid; }
+  .chip svg { opacity: .8; }
+  .room-note { font-size: 10px; color: var(--dim); letter-spacing: .06em; text-transform: uppercase; }
+
+  /* detail sheet */
+  .sheet { position: fixed; left: 50%; bottom: 0; width: min(100%, 460px); transform: translate(-50%, 110%); background: #171a22; border: 1px solid #2a2e3a; border-bottom: 0; border-radius: 26px 26px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); z-index: 20; transition: transform .3s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -20px 50px rgba(0,0,0,.6); }
+  .sheet.open { transform: translate(-50%, 0); }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: #3a3e4b; margin: 0 auto 12px; }
+  .sheet .k { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .sheet h3 { margin: 4px 0 2px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .sheet p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  .opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .opt { min-height: 50px; border-radius: 14px; border: 1px solid #2f3341; background: #10121a; font-weight: 600; cursor: pointer; font-size: 15px; }
+  .opt[aria-pressed="true"] { background: var(--ink); color: #111; }
+  .opt:disabled { opacity: .3; cursor: not-allowed; }
+  .cta { width: 100%; min-height: 52px; margin-top: 12px; border-radius: 16px; border: 0; background: var(--free); color: #0b1a0c; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .close { position: absolute; right: 14px; top: 14px; }
+
+  @media (min-width: 1024px) {
+    .app { max-width: 1360px; padding: 24px 40px; display: grid; grid-template-columns: 660px 1fr; grid-template-rows: auto auto 1fr; gap: 0 48px; }
+    header { grid-column: 1 / -1; }
+    .dayrow { grid-column: 1; }
+    .dialwrap { grid-column: 1; grid-row: 3; max-width: 660px; width: 100%; margin-top: 8px; }
+    .side { grid-column: 2; grid-row: 2 / span 2; padding-top: 12px; }
+    .legend { justify-content: flex-start; }
+    .center .t { font-size: 46px; }
+    .row { grid-template-columns: 130px 1fr; padding: 14px 16px; }
+    .row .nm { flex-direction: column; gap: 3px; }
+    .chips { justify-content: flex-end; }
+    .chip { min-height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="brand">Pod Booker</span>
+    <span class="live" title="Updates live"><i></i>Live</span>
+    <button class="icon-btn" id="mybtn" aria-label="My bookings">My bookings</button>
+    <button class="icon-btn avatar" id="avatar" aria-label="Account"></button>
+  </header>
+  <div class="dayrow">
+    <button class="icon-btn" aria-label="Previous day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1 id="day"></h1>
+    <button class="icon-btn">Today</button>
+    <button class="icon-btn" aria-label="Next day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div class="dialwrap" id="dialwrap">
+    <svg class="dial" id="dial" role="img" aria-label="Day dial: one ring per space from 8:30 AM to 5:00 PM"></svg>
+    <div class="center" id="center"></div>
+  </div>
+  <div class="side">
+    <div class="legend">
+      <span><i style="background:var(--class)"></i>Class</span>
+      <span><i style="background:var(--recurring)"></i>Session</span>
+      <span><i style="background:var(--booked)"></i>Booked</span>
+      <span><i style="background:var(--mine)"></i>★ Yours</span>
+      <span><i style="background:transparent;border:1.5px solid var(--free);height:4px"></i>Free</span>
+      <span><i style="background:repeating-linear-gradient(90deg,var(--dim) 0 2px,transparent 2px 4px)"></i>Past</span>
+    </div>
+    <div class="mine" id="mine"></div>
+    <h2><span>Next free windows</span><span id="asof"></span></h2>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sh-h">
+  <div class="grab"></div>
+  <button class="icon-btn close" id="close" aria-label="Close">✕</button>
+  <div id="sh"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.POD;
+  const $ = (id) => document.getElementById(id);
+  const desk = matchMedia("(min-width: 1024px)");
+  const mine = P.bookings.find((b) => b.mine);
+  const color = { class: "var(--class)", recurring: "var(--recurring)", booked: "var(--booked)", mine: "var(--mine)" };
+  const kindOf = (b) => b.mine ? "mine" : b.kind === "class" ? "class" : b.kind === "recurring" ? "recurring" : "booked";
+  const short = (t) => t.replace(/\s*\((.*)\)$/, "");
+  let focus = null; // highlighted ring after a tap
+
+  $("avatar").textContent = P.user.initials;
+  $("day").innerHTML = `<small>Today</small>${P.day}`;
+  $("asof").textContent = `from ${P.fmt(P.NOW)}`;
+  $("mine").innerHTML = `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="none" stroke="#3a2a14" stroke-width="5"/><path d="M15 4 A11 11 0 0 1 25.4 11.6" fill="none" stroke="var(--mine)" stroke-width="5" stroke-linecap="round"/></svg>
+    <div><div class="k">★ Your booking</div><b>Pod 215 · ${P.range(mine.start, mine.end)}</b></div><button class="icon-btn">Manage</button>`;
+
+  const SWEEP = 270, A0 = -135;
+  const ang = (t) => A0 + SWEEP * (t - P.OPEN) / (P.CLOSE - P.OPEN);
+  const pt = (cx, cy, r, a) => { const rad = a * Math.PI / 180; return [cx + r * Math.sin(rad), cy - r * Math.cos(rad)]; };
+  function arc(cx, cy, r, a0, a1) {
+    const [x0, y0] = pt(cx, cy, r, a0), [x1, y1] = pt(cx, cy, r, a1);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  }
+  function freeSegs(id) {
+    const out = []; let c = P.OPEN;
+    for (const b of P.forSpace(id)) { if (b.start > c) out.push({ start: c, end: b.start }); c = b.end; }
+    if (c < P.CLOSE) out.push({ start: c, end: P.CLOSE });
+    return out;
+  }
+
+  function draw() {
+    const spaces = desk.matches ? P.spaces : P.pods;
+    const n = spaces.length;
+    const S = desk.matches ? 660 : 380;
+    const cx = S / 2, cy = S / 2;
+    const outer = desk.matches ? 268 : 150;
+    const w = desk.matches ? 22 : 19;
+    const step = desk.matches ? 33 : 28;
+    const H = cy + outer * 0.72 + 26;
+    const svg = $("dial");
+    svg.setAttribute("viewBox", `0 0 ${S} ${H}`);
+    let h = `<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    // bezel ticks + hour labels
+    for (let t = P.OPEN; t <= P.CLOSE; t += 30) {
+      const a = ang(t), big = t % 60 === 0;
+      const [x0, y0] = pt(cx, cy, outer + w / 2 + 4, a), [x1, y1] = pt(cx, cy, outer + w / 2 + (big ? 11 : 7), a);
+      h += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${big ? "#6f7380" : "#3a3d48"}" stroke-width="${big ? 2 : 1.2}" stroke-linecap="round"/>`;
+      if (big) { const [lx, ly] = pt(cx, cy, outer + w / 2 + 22, a); h += `<text class="hr" x="${lx}" y="${ly + 4}" text-anchor="middle">${(Math.floor(t / 60) + 11) % 12 + 1}</text>`; }
+    }
+    // past wedge shading
+    const aNow = ang(P.NOW);
+    spaces.forEach((s, i) => {
+      const r = outer - i * step;
+      const capA = (w / 2) / r * 180 / Math.PI; // angle taken by a round cap
+      const gapA = 1.1;
+      const dimmed = focus && s.id !== focus ? .55 : 1;
+      h += `<g opacity="${dimmed}" data-ring="${s.id}">`;
+      // track
+      h += `<path d="${arc(cx, cy, r, A0, A0 + SWEEP)}" fill="none" stroke="var(--track)" stroke-width="${w}" stroke-linecap="round"/>`;
+      // free segments: thin line, dotted when past, hit area for tapping
+      for (const f of freeSegs(s.id)) {
+        const a0 = ang(f.start) + capA * .3, a1 = ang(f.end) - capA * .3;
+        if (f.start < P.NOW) {
+          const pe = Math.min(a1, aNow);
+          h += `<path d="${arc(cx, cy, r, a0, pe)}" fill="none" stroke="#4a4e5b" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round"/>`;
+        }
+        if (f.end > P.NOW) {
+          const st = Math.max(f.start, Math.ceil(P.NOW / 30) * 30);
+          if (st < f.end) {
+            const ps = Math.max(a0, ang(st));
+            h += `<path class="hit" d="${arc(cx, cy, r, ps, a1)}" fill="none" stroke-width="${w + 6}" data-space="${s.id}" data-start="${st}" data-end="${f.end}"><title>${s.name} free ${P.range(st, f.end)}</title></path>`;
+            h += `<path class="freeline" d="${arc(cx, cy, r, ps, a1)}" fill="none" stroke="var(--free)" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>`;
+          }
+        }
+      }
+      // bookings
+      for (const b of P.forSpace(s.id)) {
+        const k = kindOf(b);
+        const a0 = ang(b.start) + capA + gapA / 2, a1 = ang(b.end) - capA - gapA / 2;
+        const past = b.end <= P.NOW;
+        h += `<path class="seg" d="${arc(cx, cy, r, a0, Math.max(a1, a0 + .1))}" fill="none" stroke="${color[k]}" stroke-width="${w}" stroke-linecap="round" opacity="${past ? .3 : 1}" ${k === "mine" ? 'filter="url(#glow)"' : ""} data-space="${s.id}" data-start="${b.start}"><title>${s.name}: ${b.title}, ${P.range(b.start, b.end)}</title></path>`;
+        if (k === "mine") {
+          const [sx, sy] = pt(cx, cy, r, (a0 + a1) / 2);
+          h += `<text x="${sx}" y="${sy + 4}" text-anchor="middle" font-size="12" font-weight="800" fill="#2a1500" pointer-events="none">★</text>`;
+        }
+        if (b.start < P.NOW && b.end > P.NOW) {
+          // in progress: split the past part
+          h += `<path d="${arc(cx, cy, r, a0, aNow)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="${w}" stroke-linecap="round" pointer-events="none"/>`;
+        }
+      }
+      // label at ring start, in the bottom gap
+      const [lx, ly] = pt(cx, cy, r, A0);
+      h += `<text class="lbl" x="${lx + 14}" y="${ly + 4}" ${s.kind === "room" ? 'style="fill:var(--muted)"' : ""}>${s.kind === "room" ? "Rm " : ""}${s.short}</text>`;
+      h += `</g>`;
+    });
+    // now hand
+    const inner = outer - (n - 1) * step - w / 2 - 10;
+    const [hx0, hy0] = pt(cx, cy, inner, aNow), [hx1, hy1] = pt(cx, cy, outer + w / 2 + 12, aNow);
+    h += `<line x1="${hx0}" y1="${hy0}" x2="${hx1}" y2="${hy1}" stroke="var(--hand)" stroke-width="2.5" stroke-linecap="round"/>`;
+    h += `<circle cx="${hx1}" cy="${hy1}" r="4.5" fill="var(--hand)"/>`;
+    const [nx, ny] = pt(cx, cy, outer + w / 2 + 30, aNow);
+    h += `<text x="${nx}" y="${ny}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--hand)">NOW</text>`;
+    svg.innerHTML = h;
+    // center readout
+    const c = $("center");
+    c.style.top = `${(cy / H) * 100}%`;
+    const freeNow = spaces.filter((s) => !P.status(s.id).busy && s.kind === "pod").length;
+    c.innerHTML = `<div class="t">${P.fmt(P.NOW, true)}<sup>AM</sup></div><div class="s">${freeNow} pods free</div>`;
+  }
+
+  function drawList() {
+    const spaces = desk.matches ? P.spaces : P.pods;
+    $("list").innerHTML = spaces.map((s) => {
+      const st = P.status(s.id);
+      const wins = P.freeWindows(s.id).slice(0, 3);
+      const bookable = s.studentCanBook || desk.matches;
+      return `<div class="row ${s.id === focus ? "on" : ""}" data-id="${s.id}">
+        <div class="nm"><b>${s.name}</b><small class="${st.busy ? "busy" : "free"}">${st.busy ? "In use · until " + P.fmt(st.until, true) : "Free now"}</small>${s.kind === "room" ? '<span class="room-note">Staff view</span>' : ""}</div>
+        <div class="chips">${wins.map((w) => `<button class="chip" data-space="${s.id}" data-start="${w.start}" data-end="${w.end}" ${bookable ? "" : "disabled"}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>${P.fmt(w.start, true)}–${P.fmt(w.end, true)}</button>`).join("") || "<small>Full</small>"}</div>
+      </div>`;
+    }).join("");
+  }
+
+  let len = 60;
+  function openFree(spaceId, start, end) {
+    const s = P.spaces.find((x) => x.id === spaceId);
+    const max = Math.min(120, end - start);
+    len = Math.min(60, max);
+    const render = () => {
+      $("sh").innerHTML = `<div class="k">Free · ${s.name}</div><h3 id="sh-h">${P.range(start, end)}</h3><p>Pick a length starting ${P.fmt(start)}.</p>
+        <div class="opts">${[30, 60, 90, 120].map((l) => `<button class="opt" data-l="${l}" aria-pressed="${l === len}" ${l > max ? "disabled" : ""}>${l < 60 ? l + "m" : l / 60 + "h"}</button>`).join("")}</div>
+        <button class="cta" id="cta">Book ${P.range(start, start + len)}</button>`;
+    };
+    render();
+    $("sh").onclick = (e) => { const o = e.target.closest(".opt"); if (o && !o.disabled) { len = +o.dataset.l; render(); } if (e.target.id === "cta") close(); };
+    $("sheet").classList.add("open");
+  }
+  function openBooking(spaceId, start) {
+    const s = P.spaces.find((x) => x.id === spaceId);
+    const b = P.forSpace(spaceId).find((x) => x.start === start);
+    const k = kindOf(b);
+    const what = k === "mine" ? "★ Your booking" : k === "class" ? "Class" : k === "recurring" ? "Session" : "Booked";
+    $("sh").innerHTML = `<div class="k" style="color:${color[k]}">${what} · ${s.name}</div><h3 id="sh-h">${k === "booked" ? "Booked" : k === "mine" ? "Your booking" : short(b.title)}</h3>
+      <p>${P.range(b.start, b.end)}${b.end <= P.NOW ? " · ended" : b.start <= P.NOW ? " · in progress" : ""}${k === "booked" ? " · names are private" : ""}</p>
+      ${k === "mine" ? `<button class="cta" style="background:var(--mine)" id="cta">Manage booking</button>` : ""}`;
+    $("sh").onclick = (e) => { if (e.target.id === "cta") close(); };
+    $("sheet").classList.add("open");
+  }
+  function close() { $("sheet").classList.remove("open"); }
+  $("close").onclick = close;
+  document.addEventListener("keydown", (e) => e.key === "Escape" && close());
+
+  $("dial").addEventListener("click", (e) => {
+    const seg = e.target.closest(".seg, .hit");
+    if (!seg) return;
+    focus = +seg.dataset.space;
+    const isFree = seg.classList.contains("hit");
+    const d = { ...seg.dataset };
+    draw(); drawList();
+    if (isFree) openFree(+d.space, +d.start, +d.end); else openBooking(+d.space, +d.start);
+  });
+  $("list").addEventListener("click", (e) => {
+    const c = e.target.closest(".chip");
+    const r = e.target.closest(".row");
+    if (r) { focus = +r.dataset.id; draw(); drawList(); }
+    if (c && !c.disabled) openFree(+c.dataset.space, +c.dataset.start, +c.dataset.end);
+  });
+  $("mybtn").onclick = () => openBooking(mine.space, mine.start);
+
+  function all() { draw(); drawList(); }
+  desk.addEventListener("change", all);
+  all();
+})();
+</script>
+</body>
+</html>

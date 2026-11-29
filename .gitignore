@@ -43,3 +43,8 @@ next-env.d.ts
 
 # Playwright screenshots (may contain a test session in auth.json)
 screenshots/
+
+# Design mockup screenshots (regenerate with design/explore*/shoot.mjs)
+design/**/thumbs/
+# Brand guidelines PDF stays local (internal document)
+design/brand/*.pdf

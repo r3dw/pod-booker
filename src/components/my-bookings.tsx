@@ -23,7 +23,15 @@ export function MyBookings({
   refreshKey,
   onView,
   onChanged,
+  alwaysOpen = false,
+  countOnly = false,
+  onCount,
 }: {
+  /** Shown inside a dialog: no collapsible header row, the list is always open. */
+  alwaysOpen?: boolean;
+  /** Render nothing; only report how many upcoming bookings there are (header badge). */
+  countOnly?: boolean;
+  onCount?: (n: number) => void;
   profile: Profile;
   spaces: Space[];
   supabase: SupabaseClient;
@@ -32,7 +40,8 @@ export function MyBookings({
   onView: (day: string) => void;
   onChanged: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = alwaysOpen || openState;
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const [upcoming, setUpcoming] = useState<Mine[] | null>(null);
   const [past, setPast] = useState<Mine[] | null>(null);
@@ -90,6 +99,10 @@ export function MyBookings({
     loadPast();
   }, [ready, open, tab, loadPast, refreshKey]);
 
+  useEffect(() => {
+    if (upcoming) onCount?.(upcoming.length);
+  }, [upcoming, onCount]);
+
   const spaceName = (id: number) => spaces.find((s) => s.id === id)?.name ?? "?";
   const when = (b: Mine) => `${formatDay(dayOf(new Date(b.starts_at)))} · ${formatRange(b.starts_at, b.ends_at)}`;
 
@@ -102,13 +115,13 @@ export function MyBookings({
     onChanged();
   }
 
-  if (upcoming === null) return null;
+  if (upcoming === null || countOnly) return null;
   const next = upcoming[0];
 
   return (
-    <section className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+    <section className={alwaysOpen ? "" : "rounded-lg border border-zinc-200 dark:border-zinc-800"}>
       {/* Header row: always visible, one line */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+      <div hidden={alwaysOpen} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
         <button
           onClick={toggle}
           aria-expanded={open}
@@ -141,7 +154,7 @@ export function MyBookings({
       </div>
 
       {open && (
-        <div id="my-bookings-panel" className="border-t border-zinc-200 px-3 pb-3 pt-2 dark:border-zinc-800">
+        <div id="my-bookings-panel" className={alwaysOpen ? "" : "border-t border-zinc-200 px-3 pb-3 pt-2 dark:border-zinc-800"}>
           <div role="tablist" className="mb-2 flex gap-1 text-sm">
             {(["upcoming", "past"] as const).map((t) => (
               <button

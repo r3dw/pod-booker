@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>03 · Glass on sand</title>
+<meta name="description" content="Glass Lake's sliding frosted pod cards and floating ring switcher, moved onto Editorial glass's warm sand with soft arcs and reeded glass, under its serif header; the day fits the phone as a proportional timeline that folds the past into one strip, with one + Book per free stretch opening a start/length sheet.">
+<style>
+  :root {
+    --sand: #ece5d9; --stone: #d6ccbc; --paper: #fbf8f3;
+    --ink: #2a2520; --ink-2: #5b5249; --ink-3: #82786d;
+    --sage-d: #4c5b3c; --maple: #b9854b;
+    --maroon: #800000; --maroon-t: #f3e2df; --gold: #EAAA00;
+    --line: rgba(42,37,32,.12);
+    /* availability (shared with ring.js, light theme) */
+    --free: #1F7A45; --free-t: #17633A; --free-l: #E3F4E8;
+    --busy: #B42318; --busy-t: #9A1C13; --busy-l: #FDE7E5;
+    --class: #5b5249; --booked: #ECEBE8; --booked-t: #5f5a55;
+    --serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { height: 100dvh; overflow: hidden; color: var(--ink); background: var(--sand);
+    font: 15px/1.35 var(--sans); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2.5px solid var(--maroon); outline-offset: 2px; }
+
+  /* Backdrop (from 07): warm sand with soft architectural arcs for the glass to blur */
+  .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .bg i { position: absolute; border-radius: 50%; will-change: transform; }
+  .bg .a { width: 520px; height: 520px; left: -220px; top: 160px; background: radial-gradient(circle, #c9d1b6 0 55%, transparent 70%); opacity: .9; }
+  .bg .b { width: 460px; height: 460px; right: -200px; top: 360px; background: radial-gradient(circle, #e2c49c 0 50%, transparent 70%); opacity: .85; }
+  .bg .c { width: 640px; height: 640px; left: 30%; bottom: -460px; border: 60px solid rgba(185,133,75,.22); }
+  .bg .d { width: 300px; height: 300px; right: 10%; top: -120px; background: radial-gradient(circle, #efcdb8 0 50%, transparent 70%); opacity: .8; }
+
+  .app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
+
+  /* Header (from 07): logo on a solid light bar, serif app name, serif date row */
+  .head { flex: none; width: 100%; max-width: 520px; margin: 0 auto; padding: 0 12px; }
+  .top { margin: 10px 0 0; background: var(--paper); border-radius: 22px; padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 1px 0 rgba(42,37,32,.06); }
+  .logo { width: 116px; height: auto; display: block; flex: none; }
+  .brandsep { width: 1px; align-self: stretch; background: var(--line); margin: 4px 2px; }
+  .app-name { font-family: var(--serif); font-size: 19px; line-height: 1.05; letter-spacing: -.01em; }
+  .app-name small { display: flex; align-items: center; gap: 5px; font-family: var(--sans); font-size: 11px; letter-spacing: .04em; color: var(--ink-2); margin-top: 3px; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--maroon); box-shadow: 0 0 0 3px rgba(128,0,0,.14); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(128,0,0,0); } }
+  .top-r { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .badge { position: absolute; top: 7px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--maroon); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--sage-d); color: #fff; font-size: 14px; font-weight: 600; letter-spacing: .02em; display: grid; place-items: center; margin-left: 2px; }
+  .day { display: flex; align-items: center; gap: 0; padding: 6px 0 0; }
+  .day .icon-btn svg { width: 18px; height: 18px; }
+  .day h1 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 20px; letter-spacing: -.015em; flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+  .today-btn { min-height: 44px; padding: 0 12px; border-radius: 22px; background: rgba(255,255,255,.55); border: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .rulestxt { display: none; }
+
+  /* Frosted reeded glass */
+  .glass { background: rgba(250,247,241,.58); -webkit-backdrop-filter: blur(22px) saturate(1.15); backdrop-filter: blur(22px) saturate(1.15);
+    border: 1px solid rgba(255,255,255,.72); box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 14px 34px rgba(60,45,25,.14); }
+  .reeded { position: relative; overflow: hidden; }
+  .reeded::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.34) 0 1.5px, rgba(255,255,255,0) 1.5px 4px, rgba(120,100,70,.05) 4px 5px, rgba(255,255,255,0) 5px 7px); }
+  .reeded::after { /* stainless rail */ content: ""; position: absolute; left: 22px; right: 22px; bottom: 0; height: 4px; border-radius: 4px 4px 0 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(90deg, #b9b6b0, #eceae6 40%, #a9a6a0 60%, #dcd9d3); }
+  .reeded > * { position: relative; z-index: 1; }
+
+  /* Pod cards on a scroll-snap track */
+  .track { flex: 1; min-height: 0; display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; padding: 8px 24px 4px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .track::-webkit-scrollbar { display: none; }
+  .card { flex: none; width: calc(100vw - 48px); max-width: 420px; scroll-snap-align: center; scroll-snap-stop: always; border-radius: 28px; display: flex; flex-direction: column; padding: 14px 14px 12px; }
+  .card.room { display: none; }
+  .card-h { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px 10px; }
+  .card-h h2 { margin: 0; font-size: 26px; line-height: 1.05; letter-spacing: -.03em; font-weight: 700; white-space: nowrap; }
+  .card-h .meta { font-size: 13px; color: var(--ink-2); margin-top: 3px; white-space: nowrap; }
+  .state { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px 6px 10px; border-radius: 17px; font-size: 14px; font-weight: 650; line-height: 1.15; background: var(--free-l); color: var(--free-t); box-shadow: inset 0 0 0 1px rgba(31,122,69,.22); white-space: nowrap; }
+  .state svg { flex: none; }
+  .state.busy { background: var(--busy-l); color: var(--busy-t); box-shadow: inset 0 0 0 1px rgba(180,35,24,.22); }
+
+  /* Proportional timeline: the past folds into one strip; now → 5:00 fills the card */
+  .tl { flex: 1; min-height: 0; display: flex; flex-direction: column; background: rgba(255,255,255,.62); border-radius: 18px; border: 1px solid rgba(255,255,255,.85); padding: 6px 8px 6px 0; }
+  .earlier { flex: none; height: 34px; margin-left: 42px; border-radius: 10px; display: flex; align-items: center; gap: 7px; padding: 0 10px; font-size: 13px; color: var(--ink-2); text-align: left;
+    background: repeating-linear-gradient(135deg, rgba(214,204,188,.45) 0 4px, rgba(214,204,188,.15) 4px 9px); }
+  .earlier b { font-weight: 650; color: var(--ink); }
+  .earlier svg { margin-left: auto; flex: none; transition: transform .25s; }
+  .expanded .earlier svg { transform: rotate(180deg); }
+  .tlb { flex: 1; min-height: 0; display: flex; margin-top: 4px; }
+  .gut { width: 42px; flex: none; position: relative; }
+  .gut span { position: absolute; right: 7px; transform: translateY(-50%); font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gut .nowt { right: 2px; background: var(--maroon); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 5px; border-radius: 6px; z-index: 3; }
+  .lane { flex: 1; position: relative; }
+  .hl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+  .veil { position: absolute; left: 0; right: 0; top: 0; border-radius: 10px; background: repeating-linear-gradient(135deg, rgba(214,204,188,.4) 0 4px, transparent 4px 9px); }
+  .now { position: absolute; left: -6px; right: 0; height: 2px; background: var(--maroon); z-index: 1; pointer-events: none; }
+  .now::before { content: ""; position: absolute; left: -2px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--maroon); }
+  .blk { position: absolute; left: 0; right: 0; z-index: 2; border-radius: 12px; padding: 5px 11px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; text-align: left; font-size: 14px; line-height: 1.2; }
+  .blk .t { font-weight: 650; display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+  .blk .t svg { margin-top: 2px; flex: none; }
+  .blk .t span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .blk .s { font-size: 13px; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .blk.tight .s { display: none; }
+  .blk.xs { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding-top: 0; padding-bottom: 0; }
+  .blk.xs .t span { -webkit-line-clamp: 1; }
+  .blk.xs .s { margin: 0; display: block; }
+  .blk.free { background: rgba(227,244,232,.9); border: 1.5px solid rgba(31,122,69,.32); color: var(--free-t); padding-right: 92px; }
+  button.blk.free:hover, button.blk.free:focus-visible { background: rgba(214,238,221,.98); border-color: var(--free); }
+  button.blk.free:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 1px; }
+  .blk.free .book { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 34px; padding: 0 13px 0 11px; border-radius: 17px; background: var(--free); color: #fff; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+  .blk.free.past { border: 0; background: none; }
+  .blk.class { background: var(--class); color: #fff; }
+  .blk.booked { background: rgba(236,235,232,.95); color: var(--booked-t); box-shadow: inset 0 0 0 1px rgba(0,0,0,.05); }
+  .blk.mine { background: var(--gold); color: #2b2000; box-shadow: 0 6px 16px rgba(234,170,0,.32); }
+  .blk.past:not(.free) { box-shadow: none; }
+  .blk.class.past { background: #b3ada6; color: #fbf8f3; }
+  .blk.booked.past { background: #f1efeb; color: #9b948c; }
+  .legend { flex: none; display: flex; justify-content: center; gap: 12px; font-size: 12px; color: var(--ink-2); padding-top: 8px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-grid; place-items: center; }
+
+  /* Floating glass switcher with the shared rings */
+  .dock { flex: none; height: 96px; display: flex; align-items: center; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+  .pill { position: relative; height: 80px; border-radius: 40px; padding: 6px; display: flex; gap: 2px; }
+  .lens { position: absolute; top: 6px; bottom: 6px; left: 0; border-radius: 34px; background: rgba(251,248,243,.95); box-shadow: 0 2px 10px rgba(60,45,25,.16), inset 0 0 0 1px #fff, inset 0 -6px 12px rgba(91,82,73,.06); will-change: transform; pointer-events: none; z-index: 1; }
+  .sw { position: relative; z-index: 2; width: 78px; height: 68px; border-radius: 34px; display: grid; place-items: center; }
+  .sw:focus-visible { outline: 2.5px solid var(--maroon); outline-offset: -2px; }
+
+  /* Booking sheet: pick a start and a length */
+  .scrim { position: fixed; inset: 0; z-index: 9; background: rgba(42,37,32,.32); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .sheet { position: fixed; z-index: 10; left: 50%; bottom: 12px; width: min(420px, calc(100% - 24px)); transform: translate(-50%, 130%); transition: transform .35s cubic-bezier(.2,.8,.2,1);
+    border-radius: 28px; padding: 10px 18px 12px; background: rgba(251,248,243,.94); visibility: hidden; }
+  .sheet-open .scrim { opacity: 1; pointer-events: auto; }
+  .sheet-open .sheet { transform: translate(-50%, 0); visibility: visible; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--stone); margin: 0 auto 12px; }
+  .sheet h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 26px; letter-spacing: -.01em; }
+  .sheet p { margin: 2px 0 12px; color: var(--ink-2); font-size: 14px; }
+  .lab { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); margin: 0 2px 6px; }
+  .starts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+  .opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+  .starts button, .opts button { height: 44px; border-radius: 22px; background: rgba(91,82,73,.08); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .starts button[aria-pressed="true"], .opts button[aria-pressed="true"] { background: var(--free); color: #fff; }
+  .opts button:disabled { opacity: .35; cursor: default; }
+  .cta { width: 100%; height: 50px; border-radius: 25px; background: var(--maroon); color: #fff; font-weight: 700; font-size: 16px; }
+  .cancel { width: 100%; height: 44px; margin-top: 4px; color: var(--ink-2); font-weight: 600; }
+  .fine { font-size: 12px; color: var(--ink-3); text-align: center; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: var(--ink); color: var(--paper); padding: 12px 18px; border-radius: 22px; font-size: 14px; font-weight: 600; opacity: 0; transition: .3s; z-index: 12; pointer-events: none; white-space: nowrap; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  .desk { display: none; }
+  @media (min-width: 640px) and (max-width: 1023px) { .card { width: 420px; } }
+
+  /* ---------- Desktop (07's front page): six columns on one reeded glass sheet ---------- */
+  @media (min-width: 1024px) {
+    .head { max-width: 1400px; padding: 0 24px; }
+    .top { padding: 12px 14px 12px 22px; }
+    .logo { width: 150px; }
+    .app-name { font-size: 24px; }
+    .day { padding: 8px 4px 6px; }
+    .day h1 { flex: none; font-size: 26px; padding: 0 6px; }
+    .rulestxt { display: block; margin-left: auto; font-size: 13px; color: var(--ink-2); }
+    .track, .dock { display: none; }
+    .desk { display: flex; flex-direction: column; flex: 1; min-height: 0; width: calc(100% - 48px); max-width: 1352px; margin: 0 auto 16px; border-radius: 30px; padding: 16px 18px 14px; }
+    .dgrid { display: grid; grid-template-columns: 50px repeat(6, minmax(0, 1fr)); column-gap: 10px; }
+    .dhead { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px; min-width: 0; }
+    .dhead .kk { white-space: nowrap; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); display: flex; justify-content: space-between; gap: 6px; }
+    .dhead .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+    .dhead .n { font-size: 22px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+    .dhead .state { margin-top: 6px; font-size: 12.5px; min-height: 28px; padding: 4px 10px 4px 8px; }
+    .mring { flex: none; display: block; border-radius: 50%; }
+    .axis { position: relative; }
+    .axis span { position: absolute; right: 6px; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .col { position: relative; background: rgba(255,255,255,.8); border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.9); }
+    .col .dl { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+    .col .dl.half { background: rgba(42,37,32,.05); }
+    .col .pastzone { position: absolute; left: 0; right: 0; top: 0; background: repeating-linear-gradient(135deg, rgba(214,204,188,.38) 0 4px, rgba(214,204,188,.12) 4px 8px); }
+    .slot { position: absolute; left: 4px; right: 4px; border-radius: 8px; display: flex; align-items: center; padding: 0 8px; font-size: 12px; font-weight: 600; color: rgba(23,99,58,.6); background: rgba(227,244,232,.55); z-index: 2; }
+    .slot:hover, .slot:focus-visible { background: var(--free-l); color: var(--free-t); box-shadow: inset 0 0 0 1.5px #8cc8a0; outline: none; }
+    .ev { position: absolute; left: 4px; right: 4px; z-index: 2; border-radius: 10px; padding: 4px 8px; font-size: 12.5px; font-weight: 600; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
+    .ev .r { font-weight: 500; font-size: 11.5px; opacity: .85; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ev .nm { display: flex; gap: 5px; align-items: flex-start; line-height: 1.22; }
+    .ev .nm svg { flex: none; margin-top: 1px; }
+    .ev .nm em { font-style: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .ev.short { flex-direction: row; align-items: center; gap: 6px; }
+    .ev.short .nm em { -webkit-line-clamp: 1; }
+    .ev.class { background: var(--class); color: #fff; }
+    .ev.booked { background: var(--booked); color: var(--booked-t); }
+    .ev.mine { background: var(--gold); color: #2b2000; }
+    .ev.class.past { background: #b3ada6; color: #fbf8f3; }
+    .ev.booked.past { background: #f1efeb; color: #9b948c; }
+    .nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--maroon); z-index: 1; }
+    .nowtag { position: absolute; right: 4px; transform: translateY(-50%); background: var(--maroon); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 5px; border-radius: 6px; z-index: 4; }
+    .desk .legend { justify-content: flex-start; padding: 10px 0 0 60px; }
+    .sheet { bottom: 50%; transform: translate(-50%, 60%) scale(.96); opacity: 0; transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+    .sheet-open .sheet { transform: translate(-50%, 50%); opacity: 1; }
+    .sheet .grab { display: none; }
+    .sheet { padding-top: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { transition: none !important; animation: none !important; }
+    .track { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="a" id="bgA"></i><i class="b" id="bgB"></i><i class="c"></i><i class="d"></i></div>
+<div class="app" id="app">
+  <div class="head">
+    <header class="top">
+      <img class="logo" src="../brand/Chicago_Language_Center_Horizontal_Color%20RGB.svg" alt="Chicago Language Center">
+      <span class="brandsep" aria-hidden="true"></span>
+      <div class="app-name">Pod Booker<small><span class="live-dot"></span>Live</small></div>
+      <div class="top-r">
+        <button class="icon-btn" id="mineBtn" aria-label="My bookings (1)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9.5 15 2 2 3.5-4"/></svg>
+          <span class="badge">1</span>
+        </button>
+        <div class="avatar" id="avatar" title="Alex Kim"></div>
+      </div>
+    </header>
+    <div class="day">
+      <button class="icon-btn" aria-label="Previous day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
+      <h1 id="dayTitle"></h1>
+      <button class="icon-btn" aria-label="Next day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button class="today-btn">Today</button>
+      <span class="rulestxt">Open 8:30 AM–5:00 PM · Staff view, all spaces</span>
+    </div>
+  </div>
+
+  <main class="track" id="track" aria-label="Pods"></main>
+  <section class="desk glass reeded" id="desk" aria-label="All spaces"></section>
+
+  <nav class="dock">
+    <div class="pill glass" id="pill" role="tablist" aria-label="Pods, free right now">
+      <div class="lens" id="lens"></div>
+    </div>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet glass" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="grab"></div>
+  <h3 id="shT"></h3><p id="shS"></p>
+  <div class="lab" id="labStart">Start</div>
+  <div class="starts" id="starts" role="group" aria-labelledby="labStart"></div>
+  <div class="lab" id="labLen">Length</div>
+  <div class="opts" id="opts" role="group" aria-labelledby="labLen"></div>
+  <button class="cta" id="cta">Book</button>
+  <button class="cancel" id="cancel">Not now</button>
+  <div class="fine">Mock · students book up to 2 h, one upcoming booking</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../explore/data.js"></script>
+<script src="../explore3/ring.js"></script>
+<script>
+(() => {
+  const P = window.POD, $ = (s) => document.querySelector(s);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const kindOf = (b) => b.mine ? "mine" : (b.kind === "class" || b.kind === "recurring") ? "class" : "booked";
+  const ceil30 = (m) => Math.ceil(m / 30) * 30;
+  const ICON = {
+    class: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 3.5h4.5a1.5 1.5 0 011.5 1.5v8a1.5 1.5 0 00-1.5-1.5H2zM14 3.5H9.5A1.5 1.5 0 008 5v8a1.5 1.5 0 011.5-1.5H14z"/></svg>',
+    session: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 12V10a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 12v2a4 4 0 0 1-4 4H3"/></svg>',
+    booked: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg>',
+    mine: '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7z"/></svg>',
+    plus: '<svg width="11" height="11" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    check: '<svg width="14" height="14" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M-4.2 0.2 L-1.4 3 L4.4 -3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    clock: '<svg width="14" height="14" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="4.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M0 -2.6 V0.3 L2 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    chev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>',
+  };
+  const iconFor = (b) => b.mine ? ICON.mine : b.kind === "class" ? ICON.class : b.kind === "recurring" ? ICON.session : ICON.booked;
+  $("#dayTitle").textContent = P.day;
+  $("#avatar").textContent = P.user.initials;
+  const order = [...P.spaces.filter((s) => s.kind === "room"), ...P.pods];
+  const desktop = () => innerWidth >= 1024;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- Day → blocks ---------- */
+  // Every block has a display interval [a, b]; a booking in progress shows only from now on
+  // (unless the past is expanded) but keeps its full time range in the label.
+  function items(id, from) {
+    const out = []; let cur = P.OPEN;
+    const free = (a, b) => {
+      if (a < P.NOW) { const e = Math.min(b, P.NOW); out.push({ a, b: e, k: "free", past: true }); a = e; }
+      if (b > a) out.push({ a, b, k: "free", now: a === P.NOW });
+    };
+    for (const bk of P.forSpace(id)) {
+      if (bk.start > cur) free(cur, bk.start);
+      out.push({ a: bk.start, b: bk.end, k: kindOf(bk), bk, past: bk.end <= P.NOW });
+      cur = Math.max(cur, bk.end);
+    }
+    if (cur < P.CLOSE) free(cur, P.CLOSE);
+    return out.filter((it) => it.b > from).map((it) => ({ ...it, a: Math.max(it.a, from) }));
+  }
+
+  // Proportional layout that never squeezes a block below a tappable height:
+  // blocks shorter than their minimum get the minimum, the rest share what's left.
+  function layout(list, H) {
+    const minOf = (it) => it.past ? 22 : it.k === "free" ? 50 : 40;
+    let fixed = new Set(), k = 0;
+    for (let n = 0; n < 6; n++) {
+      let rest = H, dur = 0;
+      list.forEach((it, i) => fixed.has(i) ? (rest -= minOf(it)) : (dur += it.b - it.a));
+      k = dur ? rest / dur : 0;
+      let changed = false;
+      list.forEach((it, i) => { if (!fixed.has(i) && (it.b - it.a) * k < minOf(it)) { fixed.add(i); changed = true; } });
+      if (!changed) break;
+    }
+    let y = 0;
+    list.forEach((it, i) => { it.h = fixed.has(i) ? minOf(it) : (it.b - it.a) * k; it.y = y; y += it.h; });
+    const Y = (m) => {
+      for (const it of list) if (m >= it.a && m <= it.b) return it.y + (m - it.a) / (it.b - it.a) * it.h;
+      return m < list[0].a ? 0 : H;
+    };
+    return Y;
+  }
+
+  function blockHTML(s, it) {
+    const sz = it.h < 44 ? " xs" : "";
+    const pos = `style="top:${(it.y + 2).toFixed(1)}px;height:${(it.h - 4).toFixed(1)}px"`;
+    if (it.k === "free") {
+      if (it.past) return `<div class="blk free past" ${pos}></div>`;
+      const label = it.now ? "Free now" : "Free";
+      const sub = it.now ? `until ${P.fmt(it.b)}` : P.range(it.a, it.b);
+      return `<button class="blk free${sz}" ${pos} data-book="${s.id}" data-a="${it.a}" data-b="${it.b}" aria-label="Book ${s.name}, free ${P.range(it.a, it.b)}"><span class="t"><span>${label}</span></span><span class="s">${sub}</span><span class="book" aria-hidden="true">${ICON.plus}<span>Book</span></span></button>`;
+    }
+    const bk = it.bk; let t, sub = P.range(bk.start, bk.end);
+    if (it.k === "mine") t = "Your booking";
+    else if (it.k === "booked") t = "Booked";
+    else { const m = bk.title.match(/^(.*?) \((.*)\)$/); t = m ? m[1] : bk.title; if (m) sub = `${m[2]} · ${sub}`; }
+    if (bk.start < P.NOW && P.NOW < bk.end) sub = `Now · until ${P.fmt(bk.end)}`;
+    return `<div class="blk ${it.k}${sz}${it.past ? " past" : ""}" ${pos}><span class="t">${iconFor(bk)}<span>${esc(t).replace(/-/g, "‑")}</span></span><span class="s">${esc(sub)}</span></div>`;
+  }
+
+  let expanded = false;
+  function drawLane(card) {
+    const s = P.spaces.find((x) => x.id === +card.dataset.id);
+    const lane = card.querySelector(".lane"), gut = card.querySelector(".gut");
+    const H = lane.clientHeight; if (!H) return;
+    const from = expanded ? P.OPEN : P.NOW;
+    const list = items(s.id, from), Y = layout(list, H);
+    let html = "", g = "";
+    const yNow = Y(P.NOW);
+    if (expanded) html += `<div class="veil" style="height:${yNow}px"></div>`;
+    let lastY = -99;
+    for (let m = 540; m <= P.CLOSE; m += 60) {
+      if (m <= from) continue;
+      const y = Y(m);
+      if (m < P.CLOSE) html += `<div class="hl" style="top:${y}px"></div>`;
+      if (Math.abs(y - yNow) > 16 && y - lastY > 18 && y < H - 6) { g += `<span style="top:${y}px">${P.fmt(m, true).replace(":00", "")}</span>`; lastY = y; }
+    }
+    g += `<span class="nowt" style="top:${Math.max(9, yNow)}px">${P.fmt(P.NOW, true)}</span>`;
+    html += list.map((it) => blockHTML(s, it)).join("") + `<div class="now" style="top:${yNow - 1}px"></div>`;
+    lane.innerHTML = html; gut.innerHTML = g;
+    lane.querySelectorAll(".blk:not(.xs)").forEach((b) => { if (b.scrollHeight > b.clientHeight + 1) b.classList.add("tight"); });
+  }
+
+  /* ---------- Phone cards ---------- */
+  const legend = `<div class="legend"><span><i style="border:1.5px solid rgba(31,122,69,.5);background:#E3F4E8"></i>Free</span><span><i style="background:var(--class)"></i>Class</span><span><i style="background:#E2E1DE;color:#5f5a55">${ICON.booked.replace(/width="12" height="12"/, 'width="9" height="9"')}</i>Booked</span><span><i style="background:var(--gold);color:#2b2000">${ICON.mine.replace(/width="13" height="13"/, 'width="9" height="9"')}</i>Yours</span></div>`;
+  function cardHead(s) {
+    const st = P.status(s.id), rs = PodRing.state(s.id);
+    return `<div class="card-h"><div><h2>${s.name}</h2><div class="meta">${s.capacity} seats</div></div><div class="state${st.busy ? " busy" : ""}">${st.busy ? ICON.clock : ICON.check}<span>${rs.sentence}</span></div></div>`;
+  }
+  function earlierLabel(s) {
+    const n = P.forSpace(s.id).filter((b) => b.end <= P.NOW).length;
+    return `<b>Earlier</b> ${P.fmt(P.OPEN, true)}–${P.fmt(P.NOW, true)} · ${n ? `${n} booking${n > 1 ? "s" : ""}` : "no bookings"}`;
+  }
+  const track = $("#track");
+  track.innerHTML = P.pods.map((s) => `<article class="card glass reeded" data-id="${s.id}" aria-label="${s.name}">
+      ${cardHead(s)}
+      <div class="tl"><button class="earlier" aria-expanded="false">${earlierLabel(s)}${ICON.chev}</button><div class="tlb"><div class="gut"></div><div class="lane"></div></div></div>
+      ${legend}</article>`).join("");
+  const cards = [...track.querySelectorAll(".card")];
+  const drawAll = () => cards.forEach(drawLane);
+  track.addEventListener("click", (e) => {
+    const t = e.target.closest(".earlier"); if (!t) return;
+    expanded = !expanded;
+    document.body.classList.toggle("expanded", expanded);
+    track.querySelectorAll(".earlier").forEach((b) => b.setAttribute("aria-expanded", expanded));
+    drawAll();
+  });
+
+  /* ---------- Switcher ---------- */
+  const pill = $("#pill"), lens = $("#lens");
+  P.pods.forEach((s) => {
+    const b = document.createElement("button");
+    b.className = "sw"; b.setAttribute("role", "tab"); b.dataset.id = s.id;
+    b.innerHTML = PodRing.html(s.id, { size: 54, theme: "light", label: false });
+    pill.appendChild(b);
+  });
+  const btns = [...pill.querySelectorAll(".sw")];
+  function go(i, instant) {
+    i = Math.max(0, Math.min(cards.length - 1, i));
+    const c = cards[i];
+    track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: instant || reduced ? "auto" : "smooth" });
+  }
+  pill.addEventListener("click", (e) => { const b = e.target.closest(".sw"); if (b) go(btns.indexOf(b)); });
+  function place(p) {
+    const i0 = Math.max(0, Math.min(btns.length - 1, Math.floor(p))), i1 = Math.min(btns.length - 1, i0 + 1), f = Math.max(0, p - i0);
+    const x = btns[i0].offsetLeft + (btns[i1].offsetLeft - btns[i0].offsetLeft) * f;
+    lens.style.width = btns[i0].offsetWidth + "px";
+    lens.style.transform = `translateX(${x}px) scaleX(${1 + Math.sin(f * Math.PI) * 0.12})`;
+    const a = Math.round(p); btns.forEach((b, i) => b.setAttribute("aria-selected", i === a));
+  }
+  let lastP = 0;
+  function progress() {
+    if (desktop()) return;
+    const center = track.scrollLeft + track.clientWidth / 2;
+    const c0 = cards[0].offsetLeft + cards[0].offsetWidth / 2, stride = cards[1].offsetLeft - cards[0].offsetLeft;
+    const p = Math.max(0, Math.min(cards.length - 1, (center - c0) / stride));
+    cards.forEach((c, i) => { const d = Math.min(1, Math.abs(i - p)); c.style.opacity = 1 - d * 0.3; c.style.transform = `scale(${1 - d * 0.04})`; });
+    if (!reduced) { $("#bgA").style.transform = `translateX(${(1.5 - p) * 24}px)`; $("#bgB").style.transform = `translateX(${(1.5 - p) * 40}px)`; }
+    place(p); lastP = p;
+  }
+  track.addEventListener("scroll", () => requestAnimationFrame(progress), { passive: true });
+
+  // mouse drag (touch scrolls natively)
+  let drag = null;
+  track.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || desktop()) return; drag = { x: e.clientX, l: track.scrollLeft, moved: false, from: Math.round(lastP) }; track.style.scrollSnapType = "none"; });
+  addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; track.scrollLeft = drag.l - dx; });
+  addEventListener("pointerup", (e) => {
+    if (!drag) return; const dx = e.clientX - drag.x, { moved, from } = drag; drag = null; track.style.scrollSnapType = "";
+    if (moved) { go(from + (dx < -40 ? 1 : dx > 40 ? -1 : 0)); track.dataset.justDragged = 1; setTimeout(() => delete track.dataset.justDragged, 60); }
+  });
+  addEventListener("keydown", (e) => {
+    if (desktop() || document.body.classList.contains("sheet-open")) return;
+    if (e.key === "ArrowRight") go(Math.round(lastP) + 1);
+    if (e.key === "ArrowLeft") go(Math.round(lastP) - 1);
+  });
+
+  /* ---------- Desktop: six columns (07's layout) ---------- */
+  function deskHead(s) {
+    const st = P.status(s.id), rs = PodRing.state(s.id);
+    return `<div class="kk"><span>${s.kind === "pod" ? "Pod" : "Room"} · ${s.capacity}</span><span>${s.access.replace("Instructors & staff", "Instr. + staff")}</span></div>
+      <div class="row"><div class="n">${s.name}</div><button class="mring" data-id="${s.id}" aria-label="${s.name}: ${rs.sentence}">${PodRing.html(s.id, { size: 44, theme: "light", label: false, name: false })}</button></div>
+      <div class="state${st.busy ? " busy" : ""}">${st.busy ? ICON.clock : ICON.check}<span>${rs.sentence.replace(/ (AM|PM)$/, "")}</span></div>`;
+  }
+  function desk() {
+    const el = $("#desk");
+    el.innerHTML = `<div class="dgrid"><div></div>${P.spaces.map((s) => `<div class="dhead">${deskHead(s)}</div>`).join("")}</div>`;
+    const headH = el.querySelector(".dgrid").offsetHeight;
+    const cs = getComputedStyle(el), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const PX = Math.max(18, Math.floor((el.clientHeight - pad - headH - 34) / ((P.CLOSE - P.OPEN) / 30)));
+    const Y = (m) => (m - P.OPEN) / 30 * PX, H = Y(P.CLOSE);
+    let axis = "", cols = "";
+    for (let m = 540; m <= P.CLOSE; m += 60) if (Math.abs(Y(m) - Y(P.NOW)) > 14) axis += `<span style="top:${Y(m)}px">${P.fmt(m, true)}</span>`;
+    for (const s of P.spaces) {
+      let lines = "", slots = "";
+      for (let m = P.OPEN + 30; m < P.CLOSE; m += 30) lines += `<i class="dl ${m % 60 ? "half" : ""}" style="top:${Y(m)}px"></i>`;
+      for (const w of P.freeWindows(s.id)) for (let m = w.start; m < w.end; m += 30)
+        slots += `<button class="slot" style="top:${Y(m) + 2}px;height:${PX - 4}px" data-s="${s.id}" data-m="${m}" data-a="${w.start}" data-b="${w.end}" aria-label="Book ${s.name} at ${P.fmt(m)}">+ ${P.fmt(m, true)}</button>`;
+      const evs = P.forSpace(s.id).map((b) => {
+        const k = kindOf(b), h = Y(b.end) - Y(b.start) - 4;
+        const t = b.mine ? "Your booking" : b.title;
+        return `<div class="ev ${k}${b.end <= P.NOW ? " past" : ""}${h < 40 ? " short" : ""}" style="top:${Y(b.start) + 2}px;height:${h}px"><span class="nm">${iconFor(b)}<em>${esc(t)}</em></span><span class="r">${P.range(b.start, b.end)}</span></div>`;
+      }).join("");
+      cols += `<div class="col" style="height:${H}px"><i class="pastzone" style="height:${Y(P.NOW)}px"></i>${lines}${slots}${evs}<i class="nowline" style="top:${Y(P.NOW) - 1}px"></i></div>`;
+    }
+    el.innerHTML += `<div class="dgrid"><div class="axis" style="height:${H}px">${axis}<span class="nowtag" style="top:${Y(P.NOW)}px;right:0">${P.fmt(P.NOW, true)}</span></div>${cols}</div>
+      <div class="legend"><span><i style="background:rgba(227,244,232,.9);box-shadow:inset 0 0 0 1px #8cc8a0"></i>Free · click a half hour</span><span><i style="background:var(--class)"></i>Class / session</span><span><i style="background:var(--booked);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)"></i>Booked (private)</span><span><i style="background:var(--gold);color:#2b2000">${ICON.mine.replace(/width="13" height="13"/, 'width="9" height="9"')}</i>Your booking</span><span><i style="background:repeating-linear-gradient(135deg,rgba(214,204,188,.7) 0 3px,transparent 3px 6px)"></i>Past</span><span><i style="background:var(--maroon);height:2px"></i>Now ${P.fmt(P.NOW)}</span></div>`;
+  }
+  $("#desk").addEventListener("click", (e) => {
+    const r = e.target.closest(".mring"); if (!r) return;
+    r.closest(".dhead").animate?.([{ background: "rgba(255,255,255,.9)" }, { background: "rgba(255,255,255,0)" }], { duration: reduced ? 0 : 900 });
+  });
+
+  /* ---------- Booking sheet: start + length ---------- */
+  let pend = null;
+  const dur = (m) => m < 60 ? `${m} min` : `${m / 60} h`;
+  function openSheet(sid, a, b, start) {
+    const s = P.spaces.find((x) => x.id === sid);
+    const first = Math.max(ceil30(a), ceil30(P.NOW));
+    const starts = []; for (let m = first; m + 30 <= b; m += 30) starts.push(m);
+    if (!starts.length) return;
+    pend = { s, b, starts, start: start ?? starts[0], len: 60 };
+    $("#shT").textContent = s.name;
+    $("#shS").textContent = `Free ${P.range(Math.max(a, P.NOW), b)} · ${P.dayShort}`;
+    draw(); document.body.classList.add("sheet-open");
+    setTimeout(() => $("#starts [aria-pressed=true]")?.focus({ preventScroll: true }), 50);
+  }
+  function draw() {
+    const max = Math.min(120, pend.b - pend.start);
+    pend.len = Math.min(pend.len, max);
+    $("#starts").innerHTML = pend.starts.map((m) => `<button data-m="${m}" aria-pressed="${m === pend.start}">${P.fmt(m, true)}</button>`).join("");
+    $("#opts").innerHTML = [30, 60, 90, 120].map((m) => `<button data-l="${m}" aria-pressed="${m === pend.len}" ${m > max ? "disabled" : ""}>${dur(m)}</button>`).join("");
+    $("#cta").textContent = `Book ${P.range(pend.start, pend.start + pend.len)}`;
+  }
+  const close = () => document.body.classList.remove("sheet-open");
+  document.addEventListener("click", (e) => {
+    if (track.dataset.justDragged) return;
+    const f = e.target.closest("[data-book]");
+    if (f) return openSheet(+f.dataset.book, +f.dataset.a, +f.dataset.b);
+    const sl = e.target.closest(".slot");
+    if (sl) return openSheet(+sl.dataset.s, +sl.dataset.a, +sl.dataset.b, +sl.dataset.m);
+  });
+  $("#starts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { pend.start = +b.dataset.m; draw(); } });
+  $("#opts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { pend.len = +b.dataset.l; draw(); } });
+  $("#scrim").onclick = close; $("#cancel").onclick = close;
+  addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  const toast = (t) => { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); };
+  $("#cta").onclick = () => { close(); toast(`Held ${pend.s.name}, ${P.range(pend.start, pend.start + pend.len)} (mock)`); };
+  $("#mineBtn").onclick = () => toast("Your booking: Pod 215, 1:30–2:30 PM");
+
+  function init() {
+    if (desktop()) { desk(); return; }
+    drawAll();
+    go(P.pods.findIndex((s) => s.short === "215"), true); progress();
+  }
+  init();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(init, 80); });
+})();
+</script>
+</body>
+</html>

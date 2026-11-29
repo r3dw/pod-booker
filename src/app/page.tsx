@@ -9,13 +9,13 @@ import { btn } from "@/components/ui";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+    <main className="w-full">
       <Suspense
         fallback={
-          <>
+          <div className="mx-auto max-w-6xl p-4 sm:p-6">
             <AppHeader />
             <p className="text-zinc-500">Loading calendar…</p>
-          </>
+          </div>
         }
       >
         <Calendar searchParams={searchParams} />
@@ -32,7 +32,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/">["search
   const { data: profile, error } = await supabase.rpc("ensure_profile");
   if (error || !profile) {
     return (
-      <>
+      <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <AppHeader />
       <div className="max-w-lg space-y-3 rounded-lg border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
         <p className="font-medium">You can’t use Pod Booker with this account.</p>
@@ -41,7 +41,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/">["search
           <button className={btn}>Sign out</button>
         </SignOutButton>
       </div>
-      </>
+      </div>
     );
   }
 

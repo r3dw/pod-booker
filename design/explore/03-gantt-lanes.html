@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Gantt Lanes</title>
+<meta name="description" content="The axis is rotated: time runs left to right and each pod is a horizontal lane, so the phone shows a scroll-snapped timeline anchored on “now” with a sticky lane-label column.">
+<script src="data.js"></script>
+<style>
+  :root {
+    --paper: #f5f2eb;
+    --ink: #17203a;
+    --ink-2: #5b6273;
+    --line: #ddd7ca;
+    --class: #2a3a8f;
+    --session: #0e7c6b;
+    --booked: #8b8f99;
+    --mine: #ef6a1f;
+    --now: #e0331b;
+    --label: 68px;
+    --lane: 106px;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: var(--sans); background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .wrap { padding: 0 12px 96px; max-width: 1400px; margin: 0 auto; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 2px 10px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); display: grid; place-items: center; }
+  .logo svg { width: 18px; height: 18px; }
+  .ttl { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+  .live { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: #1fa463; animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .av { width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+
+  .daybar { display: flex; align-items: center; gap: 6px; margin: 2px 0 12px; }
+  .daybar h1 { margin: 0 auto 0 2px; font-size: 21px; letter-spacing: -.02em; line-height: 1.1; }
+  .daybar h1 small { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); letter-spacing: .02em; text-transform: uppercase; }
+  .daybar button { width: 44px; height: 44px; border-radius: 12px; background: #fff; border: 1px solid var(--line); display: grid; place-items: center; }
+  .daybar button svg { width: 18px; height: 18px; }
+  .daybar .today { width: auto; padding: 0 12px; font-weight: 700; font-size: 13px; }
+
+  /* ----- timeline ----- */
+  .tl { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 8px 24px rgba(23,32,58,.06); }
+  .scroller { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-left: var(--label); overscroll-behavior-x: contain; scrollbar-width: none; }
+  .scroller::-webkit-scrollbar { display: none; }
+  .canvas { position: relative; display: grid; grid-template-columns: var(--label) var(--w); width: max-content; }
+  .labels { position: sticky; left: 0; z-index: 6; background: #fff; border-right: 1px solid var(--line); box-shadow: 6px 0 10px -8px rgba(23,32,58,.25); }
+  .corner { height: 36px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding-left: 10px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .lbl { height: var(--lane); border-bottom: 1px solid var(--line); padding: 10px 6px 0 10px; }
+  .lbl:last-child { border-bottom: 0; }
+  .lbl .k { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .lbl b { display: block; font-size: 22px; letter-spacing: -.03em; line-height: 1; margin: 1px 0 6px; }
+  .lbl .st { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--ink-2); line-height: 1.15; }
+  .lbl .st i { width: 7px; height: 7px; border-radius: 50%; background: #1fa463; flex: none; }
+  .lbl .st.busy i { background: var(--now); }
+
+  .track { position: relative; width: var(--w); }
+  .ruler { position: relative; height: 36px; border-bottom: 1px solid var(--line); }
+  .tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); scroll-snap-align: start; }
+  .tick span { position: absolute; left: 6px; top: 10px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tick span small { font-weight: 500; color: var(--ink-2); font-size: 10px; margin-left: 1px; }
+  .tick.half { top: 24px; scroll-snap-align: none; }
+  .tick.start { border-left: 0; }
+  .lanes { position: relative; }
+  .lane { position: relative; height: var(--lane); border-bottom: 1px solid var(--line);
+    background-image: linear-gradient(90deg, rgba(23,32,58,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(23,32,58,.03) 1px, transparent 1px);
+    background-size: var(--pph) 100%, calc(var(--pph) / 2) 100%; background-position: calc(var(--pph) / 2) 0, 0 0; }
+  .lane:last-child { border-bottom: 0; }
+  .past { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; pointer-events: none;
+    background: repeating-linear-gradient(-45deg, rgba(245,242,235,.75) 0 5px, rgba(245,242,235,.45) 5px 10px); }
+  .free { position: absolute; top: 10px; bottom: 10px; border-radius: 10px; display: grid; place-items: center; color: #b6b0a3; border: 1.5px dashed transparent; transition: background .15s, color .15s, border-color .15s; }
+  .free svg { width: 16px; height: 16px; }
+  .free:hover, .free:focus-visible { border-color: var(--ink); color: var(--ink); background: #faf8f3; outline: none; }
+  .free.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .bar { position: absolute; top: 10px; bottom: 10px; border-radius: 10px; padding: 8px 9px; color: #fff; overflow: clip; z-index: 2; font-size: 11px; line-height: 1.2; }
+  .bar > b, .bar > span { position: sticky; left: calc(var(--label) + 8px); width: max-content; max-width: 100%; }
+  .bar.cur { z-index: 5; }
+  .bar b { display: flex; gap: 4px; align-items: center; font-size: 12.5px; white-space: nowrap; letter-spacing: -.01em; }
+  .bar b svg { width: 12px; height: 12px; flex: none; }
+  .bar span { display: block; opacity: .88; white-space: nowrap; margin-top: 3px; }
+  .bar .tm { font-variant-numeric: tabular-nums; }
+  .bar.class { background: var(--class); }
+  .bar.session { background: var(--session); background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 2px, transparent 2px 8px); }
+  .bar.booked { background: #eceae4; color: #4a4f5c; border: 1px solid #d3cfc4; background-image: repeating-linear-gradient(-45deg, rgba(23,32,58,.06) 0 4px, transparent 4px 8px); }
+  .bar.mine { background: var(--mine); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--mine), 0 8px 18px rgba(239,106,31,.35); }
+  .bar.was { opacity: .5; filter: grayscale(.7); }
+  .now { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--now); z-index: 4; pointer-events: none; }
+  .now span { position: absolute; top: 7px; left: -21px; background: var(--now); color: #fff; font-size: 10.5px; font-weight: 800; padding: 3px 5px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .now::after { content: ""; position: absolute; bottom: -1px; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
+  .fade { position: absolute; right: 0; top: 0; bottom: 0; width: 26px; background: linear-gradient(90deg, rgba(255,255,255,0), #fff); pointer-events: none; z-index: 7; }
+
+  .hint { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-2); margin: 8px 4px 0; }
+  .hint svg { width: 14px; height: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 4px 0; font-size: 11.5px; color: var(--ink-2); font-weight: 600; }
+  .legend i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+  .card small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .card b { display: block; font-size: 17px; letter-spacing: -.02em; margin-top: 4px; }
+  .card span { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .card.mine { border-color: var(--mine); box-shadow: inset 4px 0 0 var(--mine); }
+
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: rgba(245,242,235,.94); border-top: 1px solid var(--line); padding: 10px 12px 14px; display: flex; gap: 10px; }
+  .bottom button { min-height: 48px; border-radius: 14px; font-weight: 700; font-size: 14px; }
+  .bottom .mb { flex: 1; background: #fff; border: 1px solid var(--line); }
+  .bottom .bk { flex: 1.2; background: var(--ink); color: #fff; }
+
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fff; border-radius: 22px 22px 0 0; padding: 18px 16px 22px; box-shadow: 0 -10px 40px rgba(23,32,58,.2); transform: translateY(calc(100% + 60px)); transition: transform .3s cubic-bezier(.2,.9,.2,1); }
+  .sheet.open { transform: none; }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: -6px auto 12px; }
+  .sheet h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+  .sheet p { margin: 4px 0 14px; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sheet .row { display: flex; gap: 10px; max-width: 520px; }
+  .sheet .row button { flex: 1; min-height: 48px; border-radius: 14px; font-weight: 700; border: 1px solid var(--line); }
+  .sheet .row .ok { background: var(--mine); color: #fff; border-color: var(--mine); }
+  .sheet > * { max-width: 520px; margin-left: auto; margin-right: auto; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+  @media (min-width: 1024px) {
+    :root { --label: 150px; --lane: 92px; }
+    .wrap { padding: 0 32px 40px; }
+    header { padding: 20px 0 12px; }
+    .daybar h1 { font-size: 26px; }
+    .scroller { overflow-x: hidden; scroll-snap-type: none; }
+    .fade, .hint, .bottom { display: none; }
+    .lbl { display: grid; grid-template-columns: 52px 1fr; column-gap: 12px; align-items: center; padding: 0 12px; }
+    .lbl .ph { display: block !important; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; grid-row: span 3; }
+    .lbl b { margin: 0; font-size: 20px; }
+    .lbl .k { align-self: end; }
+    .lbl .st { align-self: start; margin-top: 3px; }
+    .cards { grid-template-columns: repeat(4, 1fr); }
+    .mbtn { display: inline-grid !important; }
+  }
+  .lbl .ph { display: none; }
+  .mbtn { display: none; height: 44px; padding: 0 16px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; font-size: 13px; place-items: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/></svg></span>
+    <span class="ttl">Pod Booker</span>
+    <span class="live"><i></i>Live</span>
+    <button class="mbtn">My bookings</button>
+    <span class="av" id="av" title="Alex Kim">AK</span>
+  </header>
+  <div class="daybar">
+    <h1 id="day"></h1>
+    <button aria-label="Previous day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="today">Today</button>
+    <button aria-label="Next day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+
+  <div class="tl">
+    <div class="scroller" id="scroller"><div class="canvas" id="canvas"></div></div>
+    <div class="fade"></div>
+  </div>
+  <div class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M15 8l4 4-4 4"/></svg>Swipe for the rest of the day · tap a free gap to book</div>
+  <div class="legend">
+    <span><i style="background:var(--class)"></i>Class</span>
+    <span><i style="background:var(--session);background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.25) 0 2px,transparent 2px 6px)"></i>Session</span>
+    <span><i style="background:#eceae4;border:1px solid #d3cfc4;background-image:repeating-linear-gradient(-45deg,rgba(23,32,58,.12) 0 3px,transparent 3px 6px)"></i>Booked</span>
+    <span><i style="background:var(--mine)"></i>Yours ★</span>
+    <span><i style="border:1.5px dashed #b6b0a3"></i>Free</span>
+  </div>
+  <div class="cards" id="cards"></div>
+</div>
+
+<div class="bottom">
+  <button class="mb">My bookings</button>
+  <button class="bk" id="quick">Book next free</button>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">
+  <div class="grab"></div>
+  <h2 id="sh"></h2>
+  <p id="sp"></p>
+  <div class="row"><button id="cx">Cancel</button><button class="ok" id="ok">Book</button></div>
+</div>
+
+<script>
+(function () {
+  const P = window.POD;
+  const ICON = {
+    class: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>',
+    session: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/></svg>',
+    booked: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    mine: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
+  };
+  const kindOf = (b) => b.mine ? "mine" : b.kind === "class" ? "class" : b.kind === "recurring" ? "session" : "booked";
+  const split = (t) => { const m = t.match(/^(.*?) \((.*)\)$/); return m ? [m[1], m[2]] : [t, ""]; };
+  document.getElementById("day").innerHTML = `<small>${P.day.split(", ")[0]} · Today</small>${P.day.split(", ")[1]}`;
+  document.getElementById("av").textContent = P.user.initials;
+
+  const mq = window.matchMedia("(min-width:1024px)");
+  const scroller = document.getElementById("scroller"), canvas = document.getElementById("canvas");
+
+  function render() {
+    const desk = mq.matches;
+    const spaces = desk ? P.spaces : P.pods;
+    const labelW = desk ? 150 : 68;
+    const pph = desk ? Math.floor((scroller.clientWidth - labelW) / 8.5) : 100;
+    const W = pph * 8.5;
+    const X = (m) => (m - P.OPEN) / 60 * pph;
+    canvas.style.setProperty("--w", W + "px");
+    canvas.style.setProperty("--pph", pph + "px");
+
+    let labels = `<div class="corner">${desk ? "Space" : "Pod"}</div>`;
+    let lanes = "";
+    for (const s of spaces) {
+      const st = P.status(s.id);
+      labels += `<div class="lbl"><img class="ph" src="${s.photo}" alt=""><span class="k">${s.kind === "room" ? "Room" : "Pod"} · ${s.capacity}</span><b>${s.short}</b><span class="st${st.busy ? " busy" : ""}"><i></i>${st.busy ? "Busy" : "Free"} til ${P.fmt(st.until, true)}</span></div>`;
+      let inner = `<div class="past" style="width:${X(P.NOW)}px"></div>`;
+      for (const sl of P.slots(s.id)) {
+        if (sl.booking || sl.start < P.NOW) continue;
+        inner += `<button class="free" style="left:${X(sl.start) + 3}px;width:${pph / 2 - 6}px" data-s="${s.id}" data-t="${sl.start}" aria-label="Book ${s.name} at ${P.fmt(sl.start)}">${ICON.plus}</button>`;
+      }
+      for (const b of P.forSpace(s.id)) {
+        const k = kindOf(b);
+        const [t, d] = split(b.title);
+        const w = X(b.end) - X(b.start);
+        const title = k === "mine" ? (w > 130 ? "Your booking" : "Yours") : t;
+        const sub = d && w > 150 ? `${d} · ` : "";
+        inner += `<div class="bar ${k}${b.end <= P.NOW ? " was" : ""}${b.start <= P.NOW && P.NOW < b.end ? " cur" : ""}" style="left:${X(b.start) + 2}px;width:${w - 4}px" title="${b.title}, ${P.range(b.start, b.end)}"><b>${ICON[k]}${title}</b><span>${sub}<span class="tm" style="display:inline">${P.range(b.start, b.end)}</span></span></div>`;
+      }
+      lanes += `<div class="lane" aria-label="${s.name}">${inner}</div>`;
+    }
+    let ruler = "";
+    for (let m = P.OPEN; m <= P.CLOSE; m += 30) {
+      const hour = m % 60 === 0;
+      if (!hour && m !== P.OPEN) { ruler += `<div class="tick half" style="left:${X(m)}px"></div>`; continue; }
+      const h = Math.floor(m / 60), h12 = ((h + 11) % 12) + 1;
+      const lab = m === P.OPEN ? `8:30<small>am</small>` : m === P.CLOSE ? "" : `${h12}<small>${h < 12 ? "am" : "pm"}</small>`;
+      ruler += `<div class="tick${m === P.OPEN ? " start" : ""}" style="left:${X(m)}px"><span>${lab}</span></div>`;
+    }
+    canvas.innerHTML = `<div class="labels">${labels}</div><div class="track"><div class="ruler">${ruler}</div><div class="lanes">${lanes}</div><div class="now" style="left:${X(P.NOW)}px"><span>${P.fmt(P.NOW, true)}</span></div></div>`;
+    if (!desk) {
+      // land on the hour so "now" sits near the left third of the visible track
+      const visible = scroller.clientWidth - labelW;
+      const target = X(P.NOW) - visible / 3;
+      let best = 0;
+      for (let m = 540; m < P.CLOSE; m += 60) {
+        const x = X(m);
+        if (Math.abs(x - target) < Math.abs(best - target)) best = x;
+      }
+      scroller.scrollLeft = best;
+    } else scroller.scrollLeft = 0;
+  }
+  render();
+  mq.addEventListener("change", render);
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+
+  // summary cards
+  const mine = P.bookings.find((b) => b.mine);
+  const freeNow = P.pods.filter((s) => !P.status(s.id).busy);
+  const longest = P.pods.map((s) => ({ s, w: P.freeWindows(s.id)[0] })).filter((x) => x.w).sort((a, b) => a.w.start - b.w.start || (b.w.end - b.w.start) - (a.w.end - a.w.start))[0];
+  document.getElementById("cards").innerHTML =
+    `<div class="card mine"><small>★ Your booking</small><b>${P.spaces.find((s) => s.id === mine.space).name}</b><span>${P.range(mine.start, mine.end)}</span></div>` +
+    `<div class="card"><small>Free right now</small><b>${freeNow.length} of ${P.pods.length} pods</b><span>${freeNow.map((s) => s.short).join(", ")}</span></div>`;
+
+  const sheet = document.getElementById("sheet");
+  function openSheet(id, t) {
+    const s = P.spaces.find((x) => x.id === id);
+    const nxt = P.forSpace(id).find((b) => b.start > t);
+    const end = Math.min(t + 60, nxt ? nxt.start : P.CLOSE);
+    document.getElementById("sh").textContent = `Book ${s.name}`;
+    document.getElementById("sp").textContent = `${P.dayShort} · ${P.range(t, end)} · up to 2 h`;
+    sheet.classList.add("open");
+  }
+  canvas.addEventListener("click", (e) => {
+    const b = e.target.closest(".free"); if (!b) return;
+    document.querySelectorAll(".free.sel").forEach((x) => x.classList.remove("sel"));
+    b.classList.add("sel"); openSheet(+b.dataset.s, +b.dataset.t);
+  });
+  document.getElementById("quick").addEventListener("click", () => openSheet(longest.s.id, longest.w.start));
+  const close = () => { sheet.classList.remove("open"); document.querySelectorAll(".free.sel").forEach((x) => x.classList.remove("sel")); };
+  document.getElementById("cx").addEventListener("click", close);
+  document.getElementById("ok").addEventListener("click", () => { document.getElementById("ok").textContent = "Booked ✓"; setTimeout(() => { close(); document.getElementById("ok").textContent = "Book"; }, 700); });
+})();
+</script>
+</body>
+</html>

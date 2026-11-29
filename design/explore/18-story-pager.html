@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>18 · Stories</title>
+<meta name="description" content="Each pod is a full-bleed story page: photo and a huge live status up top, the day as a tappable agenda below, a big book-next-slot button, and a segmented bar to tap or swipe through pods.">
+<style>
+  :root {
+    --bg: #000; --text: #fff; --mute: rgba(255,255,255,.62);
+    --cls: #9d8cff; --mine: #d4ff3a; --hot: #ff3d6e;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  body { overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  .phone { position: relative; height: 100dvh; max-width: 520px; margin: 0 auto; overflow: hidden; background: #000; }
+  .track { display: flex; height: 100%; will-change: transform; touch-action: pan-y; }
+  .track.snap { transition: transform .42s cubic-bezier(.2,.85,.25,1); }
+  .story { flex: 0 0 100%; height: 100%; display: flex; flex-direction: column; position: relative; transition: transform .42s, filter .42s; }
+  .story.off { transform: scale(.94); filter: brightness(.55); }
+  .dragging .story { transition: none; }
+
+  /* top media half */
+  .media { position: relative; height: 47%; flex: none; overflow: hidden; }
+  .media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); }
+  .media::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,.15) 50%, rgba(0,0,0,.92) 100%), var(--tint); mix-blend-mode: normal; }
+  .media .copy { position: absolute; left: 18px; right: 18px; bottom: 14px; z-index: 2; }
+  .kicker { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; padding: 6px 10px; border-radius: 99px; background: rgba(0,0,0,.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .kicker i { width: 8px; height: 8px; border-radius: 50%; background: var(--mine); box-shadow: 0 0 0 3px rgba(212,255,58,.25); }
+  .kicker.busy i { background: var(--hot); box-shadow: 0 0 0 3px rgba(255,61,110,.3); }
+  .big { margin: 10px 0 0; font-weight: 900; font-size: 60px; line-height: .9; letter-spacing: -.05em; text-shadow: 0 2px 24px rgba(0,0,0,.4); }
+  .big span { color: var(--mute); font-weight: 800; }
+  .sub { margin-top: 6px; font-weight: 800; font-size: 26px; letter-spacing: -.03em; line-height: 1.05; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+  .sub em { font-style: normal; color: var(--mine); }
+  .sub em.busy { color: #ff8aa8; }
+  .tapzone { position: absolute; top: 96px; bottom: 0; width: 34%; z-index: 3; }
+  .tapzone.l { left: 0; } .tapzone.r { right: 0; }
+
+  /* bottom: day */
+  .day { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 16px 16px; background: #000; }
+  .strip { position: relative; height: 12px; border-radius: 6px; background: rgba(255,255,255,.12); margin: 6px 0 4px; overflow: hidden; }
+  .strip i { position: absolute; top: 0; bottom: 0; }
+  .strip i.cls { background: var(--cls); } .strip i.booked { background: rgba(255,255,255,.4); } .strip i.mine { background: var(--mine); }
+  .strip .pastS { left: 0; background: repeating-linear-gradient(135deg, rgba(0,0,0,.55) 0 3px, transparent 3px 6px); z-index: 2; }
+  .strip .nowS { width: 2px; background: #fff; z-index: 3; box-shadow: 0 0 6px #fff; }
+  .ticks { display: flex; justify-content: space-between; font-size: 10px; font-weight: 600; color: var(--mute); margin-bottom: 6px; position: relative; height: 12px; }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span:first-child { transform: none; } .ticks span:last-child { transform: translateX(-100%); }
+  .agenda { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; overflow: auto; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px 6px 10px; border-radius: 14px; background: rgba(255,255,255,.07); position: relative; flex: none; text-align: left; width: 100%; }
+  .row .when { white-space: nowrap; width: 82px; flex: none; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--mute); line-height: 1.2; }
+  .row .when b { display: block; color: #fff; font-size: 13.5px; }
+  .row .what { flex: 1; min-width: 0; font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .what small { display: block; font-weight: 600; font-size: 11.5px; color: var(--mute); letter-spacing: .02em; }
+  .row .ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255,255,255,.12); }
+  .row.cls .ico { background: rgba(157,140,255,.22); color: var(--cls); }
+  .row.cls { box-shadow: inset 3px 0 0 var(--cls); }
+  .row.booked { background: repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 6px, rgba(255,255,255,.03) 6px 12px); }
+  .row.booked .ico { color: rgba(255,255,255,.7); }
+  .row.mine { background: var(--mine); color: #111; }
+  .row.mine .when, .row.mine .what small { color: rgba(0,0,0,.6); } .row.mine .when b { color: #111; }
+  .row.mine .ico { background: #111; color: var(--mine); }
+  .row.free { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28); cursor: pointer; }
+  .row.free:hover { background: rgba(255,255,255,.06); }
+  .row.free .pill { font-weight: 800; font-size: 12px; padding: 7px 12px; border-radius: 99px; background: #fff; color: #000; flex: none; }
+  .row.past { background: transparent; opacity: .5; min-height: 34px; padding-top: 2px; padding-bottom: 2px; }
+  .row.past .what { font-size: 12.5px; font-weight: 600; }
+  .row.past .when { width: auto; min-width: 82px; }
+  .row .nowtag { position: absolute; right: 10px; top: -7px; font-size: 9.5px; font-weight: 900; letter-spacing: .1em; padding: 2px 6px; border-radius: 99px; background: var(--hot); color: #fff; }
+  .row.sel { box-shadow: inset 0 0 0 2px var(--mine); background: rgba(212,255,58,.1); }
+  .cta { flex: none; margin-top: 10px; height: 58px; border-radius: 18px; background: #fff; color: #000; font-weight: 900; font-size: 16px; letter-spacing: -.01em; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 10px 30px rgba(255,255,255,.08); }
+  .cta small { font-weight: 700; font-size: 13px; color: rgba(0,0,0,.55); }
+
+  /* chrome overlay */
+  .chrome { position: absolute; left: 0; right: 0; top: 0; z-index: 10; padding: 8px 10px 0; pointer-events: none; }
+  .chrome > * { pointer-events: auto; }
+  .segs { display: flex; gap: 4px; }
+  .seg { flex: 1; height: 28px; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 4px; gap: 4px; }
+  .seg .bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; position: relative; }
+  .seg .bar::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: left; transform: scaleX(0); transition: transform .3s; }
+  .seg.done .bar::after, .seg.on .bar::after { transform: scaleX(1); }
+  .seg.on .bar { box-shadow: 0 0 8px rgba(255,255,255,.6); }
+  .seg span { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.55); text-align: left; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .seg.on span { color: #fff; }
+  .seg .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; background: var(--mine); vertical-align: 1px; }
+  .seg .dot.busy { background: var(--hot); }
+  .who { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .ring { width: 38px; height: 38px; border-radius: 50%; padding: 2px; background: conic-gradient(var(--mine), var(--cls), var(--hot), var(--mine)); flex: none; }
+  .ring b { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #111; border: 2px solid #000; font-size: 12.5px; font-weight: 800; }
+  .who .meta { flex: 1; min-width: 0; line-height: 1.15; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+  .who .meta b { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .who .meta small { font-size: 12px; font-weight: 600; color: rgba(255,255,255,.8); }
+  .live { font-size: 10px; font-weight: 900; letter-spacing: .1em; padding: 2px 6px; border-radius: 4px; background: var(--hot); color: #fff; animation: lv 2s ease-in-out infinite; }
+  @keyframes lv { 50% { opacity: .55; } }
+  .cbtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; position: relative; filter: drop-shadow(0 1px 4px rgba(0,0,0,.5)); }
+  .cbtn .badge { position: absolute; top: 7px; right: 6px; width: 15px; height: 15px; border-radius: 50%; background: var(--mine); color: #000; font: 900 9.5px/15px var(--sans); text-align: center; }
+  .datepill { display: flex; align-items: center; background: rgba(0,0,0,.4); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 99px; height: 36px; }
+  .datepill button { width: 36px; height: 36px; display: grid; place-items: center; }
+  .datepill .t { font-size: 11px; font-weight: 800; letter-spacing: .08em; padding: 0 2px; }
+
+  /* sheet + toast */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; z-index: 31; background: #151515; border-radius: 26px 26px 0 0; padding: 10px 18px 24px;
+    transform: translateY(calc(100% + 30px)); transition: transform .32s cubic-bezier(.2,.85,.25,1); }
+  .sheet.on { transform: none; }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: #333; margin: 0 auto 14px; }
+  .sheet h3 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -.03em; }
+  .sheet p { margin: 4px 0 14px; color: var(--mute); font-size: 14px; }
+  .chips { display: flex; gap: 8px; margin-bottom: 16px; }
+  .chip { flex: 1; height: 46px; border-radius: 14px; background: #262626; font-weight: 800; }
+  .chip[aria-pressed="true"] { background: var(--mine); color: #000; }
+  .chip:disabled { opacity: .3; }
+  .sheet .cta { width: 100%; margin: 0; }
+  .toast { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -140px); z-index: 40; background: #fff; color: #000; padding: 12px 18px; border-radius: 99px; font-weight: 800; font-size: 13.5px; transition: transform .35s; white-space: nowrap; }
+  .toast.on { transform: translate(-50%, 0); }
+
+  .desk { display: none; }
+  @media (min-width: 1024px) {
+    .phone { display: none; }
+    body { background: #0a0a0a; }
+    .desk { display: flex; flex-direction: column; height: 100vh; padding: 0 22px 20px; }
+    .dtop { display: flex; align-items: center; gap: 14px; height: 76px; }
+    .dtop .logo { font-weight: 900; font-size: 22px; letter-spacing: -.04em; display: flex; align-items: center; gap: 10px; }
+    .dtop .logo i { width: 26px; height: 26px; border-radius: 50%; background: conic-gradient(var(--mine), var(--cls), var(--hot), var(--mine)); box-shadow: inset 0 0 0 5px #0a0a0a; }
+    .dtop .dd { font-weight: 800; font-size: 20px; letter-spacing: -.02em; margin: 0 4px; }
+    .dtop .sp { flex: 1; }
+    .dtop .today { height: 36px; padding: 0 14px; border-radius: 99px; background: #222; font-weight: 800; font-size: 13px; }
+    .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+    .cols .story { border-radius: 20px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+    .cols .media { height: 42%; }
+    .cols .row.past .ico, .cols .row.free .ico { display: none; }
+    .cols .big { font-size: 44px; }
+    .cols .sub { font-size: 18px; }
+    .cols .day { padding: 4px 10px 10px; }
+    .cols .row .when { width: 66px; font-size: 11px; } .cols .row .when b { font-size: 12px; }
+    .cols .row { gap: 8px; padding: 5px 8px; border-radius: 12px; }
+    .cols .row .ico { width: 24px; height: 24px; }
+    .cols .row .ico svg { width: 12px; height: 12px; }
+    .cols .row .what { font-size: 13px; }
+    .cols .row.free .pill { padding: 6px 9px; font-size: 11px; }
+    .cols .row { min-height: 44px; }
+    .cols .row.free .what small { display: none; }
+    .cols .row .when { width: 60px; font-size: 10.5px; }
+    .cols .row.past .when { min-width: 0; }
+    .cols .kicker { font-size: 10px; letter-spacing: .06em; white-space: nowrap; padding: 5px 8px; }
+    .cols .cta { height: 48px; font-size: 14px; border-radius: 14px; }
+    .cols .cta small { display: none; }
+    .cols .seglbl { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; justify-content: space-between; }
+    .cols .seglbl .bar { flex: 1; height: 3px; border-radius: 2px; background: #fff; margin-right: 10px; opacity: .9; }
+    .cols .seglbl small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+    .cols .story.room .seglbl .bar { background: rgba(255,255,255,.35); }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="track" id="track"></div>
+  <div class="chrome">
+    <div class="segs" id="segs" role="tablist" aria-label="Pods"></div>
+    <div class="who">
+      <span class="ring" title="Alex Kim"><b>AK</b></span>
+      <div class="meta"><b>Pod Booker <span class="live">LIVE</span></b><small id="dayFull"></small></div>
+      <div class="datepill">
+        <button data-day="-1" aria-label="Previous day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button class="t" data-day="0">TODAY</button>
+        <button data-day="1" aria-label="Next day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <button class="cbtn" data-mine aria-label="My bookings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span class="badge">1</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="desk">
+  <div class="dtop">
+    <div class="logo"><i></i>Pod Booker</div>
+    <span class="live">LIVE</span>
+    <span class="sp"></span>
+    <button class="cbtn" data-day="-1" aria-label="Previous day"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
+    <span class="dd" id="dDay"></span>
+    <button class="cbtn" data-day="1" aria-label="Next day"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button class="today" data-day="0">Today</button>
+    <span class="sp"></span>
+    <button class="cbtn" data-mine aria-label="My bookings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span class="badge">1</span></button>
+    <span class="ring"><b>AK</b></span>
+  </div>
+  <div class="cols" id="cols"></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const P = window.POD, { OPEN, CLOSE, NOW } = P, SPAN = CLOSE - OPEN;
+  const pct = (m) => ((m - OPEN) / SPAN) * 100;
+  const $ = (s, r = document) => r.querySelector(s);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const I = {
+    cls: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 1 9l11 6 9-4.9V17h2V9z"/></svg>',
+    lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10V7A5 5 0 0 0 7 7v3H5v11h14V10zm-8 0V7a3 3 0 0 1 6 0v3z"/></svg>',
+    star: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 7 7 .6-5.3 4.7L18.2 22 12 18l-6.2 4 1.5-7.7L2 9.6 9 9z"/></svg>',
+    plus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    past: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  };
+  const TINT = { 206: "rgba(70,90,255,.28)", 207: "rgba(255,61,110,.25)", 215: "rgba(212,255,58,.16)", 216: "rgba(0,200,150,.22)", 208: "rgba(157,140,255,.22)", 213: "rgba(255,170,60,.2)" };
+  const POS = { 206: "20% 50%", 207: "50% 40%", 215: "80% 60%", 216: "45% 70%", 208: "50% 50%", 213: "50% 50%" };
+  const kind = (b) => (b.mine ? "mine" : b.kind === "class" || b.kind === "recurring" ? "cls" : "booked");
+  const label = (b) => b.mine ? "Your booking" : b.title;
+  const sublabel = (b) => b.mine ? "Yours · tap to manage" : b.kind === "class" ? "Class" : b.kind === "recurring" ? "Session" : b.kind === "walkin" ? "Walk-in" : "Private booking";
+
+  function agenda(sp) {
+    const list = P.forSpace(sp.id), past = list.filter((b) => b.end <= NOW);
+    let h = "";
+    if (past.length) {
+      const last = past[past.length - 1];
+      h += `<li class="row past"><span class="when">${P.range(OPEN, Math.max(last.end, OPEN))}</span><span class="ico">${I.past}</span><span class="what">Earlier · ${past.length} booking${past.length > 1 ? "s" : ""}, over</span></li>`;
+    } else {
+      h += `<li class="row past"><span class="when">${P.range(OPEN, NOW)}</span><span class="ico">${I.past}</span><span class="what">Earlier · nothing booked</span></li>`;
+    }
+    const items = [...list.filter((b) => b.end > NOW).map((b) => ({ ...b, t: "b" })), ...P.freeWindows(sp.id).map((w) => ({ ...w, t: "f" }))].sort((a, b) => a.start - b.start);
+    for (const it of items) {
+      if (it.t === "f") {
+        h += `<li><button class="row free" data-sp="${sp.id}" data-s="${it.start}" data-e="${it.end}"><span class="when"><b>${P.fmt(it.start)}</b>to ${P.fmt(it.end)}</span><span class="ico">${I.plus}</span><span class="what">Free<small>${(it.end - it.start) / 60} h open</small></span><span class="pill">+ Book</span></button></li>`;
+      } else {
+        const now = it.start <= NOW && NOW < it.end;
+        h += `<li class="row ${kind(it)}"><span class="when"><b>${P.fmt(it.start)}</b>to ${P.fmt(it.end)}</span><span class="ico">${it.mine ? I.star : kind(it) === "cls" ? I.cls : I.lock}</span><span class="what">${label(it)}<small>${sublabel(it)}</small></span>${now ? '<span class="nowtag">NOW</span>' : ""}</li>`;
+      }
+    }
+    return h;
+  }
+  function strip(sp) {
+    let h = `<div class="strip">`;
+    for (const b of P.forSpace(sp.id)) h += `<i class="${kind(b)}" style="left:${pct(b.start)}%;width:${pct(b.end) - pct(b.start)}%"></i>`;
+    h += `<i class="pastS" style="width:${pct(NOW)}%"></i><i class="nowS" style="left:${pct(NOW)}%"></i></div><div class="ticks">`;
+    for (const m of [OPEN, 660, 780, 900, CLOSE]) h += `<span style="left:${pct(m)}%">${P.fmt(m, true)}</span>`;
+    return h + `</div>`;
+  }
+  function storyHTML(sp, desk) {
+    const st = P.status(sp.id), nf = P.freeWindows(sp.id)[0];
+    const nfEnd = nf ? Math.min(nf.end, nf.start + 60) : 0;
+    const what = st.busy ? `In use until <em class="busy">${P.fmt(st.until, true)}</em>` : `Free until <em>${P.fmt(st.until, true)}</em>`;
+    return `<div class="media">
+        <img src="${sp.photo}" alt="" style="object-position:${POS[sp.short]}" draggable="false">
+        ${desk ? `<div class="seglbl"><span class="bar"></span><small>${sp.kind === "room" ? "ROOM" : "POD"}</small></div>` : ""}
+        <div class="copy" style="--x:0">
+          <span class="kicker ${st.busy ? "busy" : ""}"><i></i>${st.busy ? "In use now" : "Free now"} · ${sp.capacity} seats</span>
+          <h2 class="big">${sp.kind === "room" ? "Room" : "Pod"} ${sp.short}</h2>
+          <div class="sub">${what}</div>
+        </div>
+        ${desk ? "" : '<button class="tapzone l" aria-label="Previous pod"></button><button class="tapzone r" aria-label="Next pod"></button>'}
+      </div>
+      <div class="day">
+        ${strip(sp)}
+        <ul class="agenda">${agenda(sp)}</ul>
+        ${nf ? `<button class="cta" data-sp="${sp.id}" data-s="${nf.start}" data-e="${nf.end}" data-next>Book next free slot <small>${P.range(nf.start, nfEnd)}</small></button>` : ""}
+      </div>`;
+  }
+
+  /* ---------- phone pager ---------- */
+  const pods = P.pods, track = $("#track"), segs = $("#segs"), phone = $("#phone");
+  track.innerHTML = pods.map((p) => `<section class="story" style="--tint:${TINT[p.short]}">${storyHTML(p)}</section>`).join("");
+  segs.innerHTML = pods.map((p, i) => `<button class="seg" role="tab" data-i="${i}" aria-label="${p.name}"><span class="bar"></span><span><i class="dot${P.status(p.id).busy ? " busy" : ""}"></i>${p.short}</span></button>`).join("");
+  $("#dayFull").textContent = P.day; $("#dDay").textContent = P.day;
+  let cur = 0;
+  function go(i, anim = true) {
+    cur = Math.max(0, Math.min(pods.length - 1, i));
+    track.classList.toggle("snap", anim && !reduce);
+    track.style.transform = `translateX(${-cur * 100}%)`;
+    segs.querySelectorAll(".seg").forEach((s, j) => { s.classList.toggle("on", j === cur); s.classList.toggle("done", j < cur); s.setAttribute("aria-selected", j === cur); });
+    track.querySelectorAll(".story").forEach((s, j) => s.classList.toggle("off", j !== cur));
+  }
+  go(pods.findIndex((p) => p.short === "207"), false);
+  segs.addEventListener("click", (e) => { const s = e.target.closest(".seg"); if (s) go(+s.dataset.i); });
+  track.addEventListener("click", (e) => {
+    if (e.target.closest(".tapzone.l")) go(cur - 1);
+    else if (e.target.closest(".tapzone.r")) go(cur + 1);
+  });
+  addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(cur + 1); if (e.key === "ArrowLeft") go(cur - 1); });
+
+  let d = null, swallow = false;
+  track.addEventListener("pointerdown", (e) => { d = { x: e.clientX, y: e.clientY, t: performance.now(), on: false, id: e.pointerId }; });
+  track.addEventListener("pointermove", (e) => {
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { d.on = true; track.setPointerCapture(d.id); phone.classList.add("dragging"); track.classList.remove("snap"); }
+      else if (Math.abs(dy) > 10) { d = null; return; } else return;
+    }
+    let off = dx; if ((cur === 0 && dx > 0) || (cur === pods.length - 1 && dx < 0)) off = dx * 0.3;
+    track.style.transform = `translateX(calc(${-cur * 100}% + ${off}px))`;
+  });
+  const up = (e) => {
+    if (!d) return; const g = d; d = null; phone.classList.remove("dragging");
+    if (!g.on) return;
+    swallow = true; setTimeout(() => (swallow = false), 60);
+    const dx = e.clientX - g.x, v = dx / (performance.now() - g.t);
+    go(cur + (dx < -60 || v < -0.45 ? 1 : dx > 60 || v > 0.45 ? -1 : 0));
+  };
+  track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
+  track.addEventListener("click", (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+  /* ---------- desktop columns ---------- */
+  $("#cols").innerHTML = P.spaces.map((s) => `<section class="story ${s.kind}" style="--tint:${TINT[s.short]}">${storyHTML(s, true)}</section>`).join("");
+
+  /* ---------- sheet ---------- */
+  const sheet = $("#sheet"), scrim = $("#scrim");
+  let selRow = null;
+  const close = () => { sheet.classList.remove("on"); scrim.classList.remove("on"); selRow && selRow.classList.remove("sel"); selRow = null; };
+  scrim.onclick = close; addEventListener("keydown", (e) => e.key === "Escape" && close());
+  const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2200); };
+  document.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => toast(b.dataset.day === "0" ? "Showing today" : "Mockup: only Thursday has data")));
+  document.addEventListener("click", (e) => {
+    const f = e.target.closest(".row.free, .cta[data-next]"); if (!f) return;
+    const sp = P.spaces.find((s) => s.id === +f.dataset.sp), ws = +f.dataset.s, we = +f.dataset.e;
+    selRow = f.classList.contains("row") ? f : f.closest(".day").querySelector(`.row.free[data-s="${ws}"]`);
+    selRow && selRow.classList.add("sel");
+    let dur = Math.min(60, we - ws); const max = Math.min(120, we - ws);
+    const draw = () => {
+      sheet.innerHTML = `<div class="grab"></div><h3>${sp.name}</h3><p>${P.day} · starts ${P.fmt(ws)} · up to 2 h for students</p>
+        <div class="chips">${[30, 60, 90, 120].map((x) => `<button class="chip" data-d="${x}" aria-pressed="${x === dur}" ${x > max ? "disabled" : ""}>${x < 60 ? x + " min" : x / 60 + " h"}</button>`).join("")}</div>
+        <button class="cta" id="ok">Book ${P.range(ws, ws + dur)}</button>`;
+      sheet.querySelectorAll(".chip").forEach((c) => (c.onclick = () => { dur = +c.dataset.d; draw(); }));
+      $("#ok").onclick = () => { close(); toast(`Booked ${sp.name} · ${P.range(ws, ws + dur)} (mock)`); };
+    };
+    draw(); sheet.classList.add("on"); scrim.classList.add("on");
+  });
+  document.querySelectorAll("[data-mine]").forEach((b) => (b.onclick = () => {
+    const m = P.bookings.find((x) => x.mine), sp = P.spaces.find((s) => s.id === m.space);
+    sheet.innerHTML = `<div class="grab"></div><h3>My bookings</h3><p>1 upcoming · students hold one at a time</p>
+      <ul class="agenda" style="margin-bottom:14px"><li class="row mine"><span class="when"><b>${P.fmt(m.start)}</b>to ${P.fmt(m.end)}</span><span class="ico">${I.star}</span><span class="what">${sp.name}<small>Today</small></span></li></ul>
+      <button class="cta" id="show">Open ${sp.name}'s story</button>`;
+    sheet.classList.add("on"); scrim.classList.add("on");
+    $("#show").onclick = () => { close(); go(pods.findIndex((p) => p.id === sp.id)); };
+  }));
+})();
+</script>
+</body>
+</html>

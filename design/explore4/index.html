@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod Booker · round 4 design explorations</title>
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #f2f2f4; color: #18181b; }
+  header { padding: 28px 32px 8px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  header p { margin: 6px 0 0; color: #52525b; font-size: 14px; max-width: 70ch; }
+  h2 { margin: 28px 32px 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: #3f3f46; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; padding: 0 32px 12px; }
+  figure { margin: 0; background: #fff; border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px #0001, 0 4px 16px #0000000d; display: flex; flex-direction: column; gap: 10px; }
+  .phone { display: block; aspect-ratio: 390 / 844; border-radius: 14px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone img, .desk img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .desk { display: block; aspect-ratio: 1440 / 900; border-radius: 6px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone:hover, .desk:hover { outline: 2px solid #2563eb; }
+  figcaption { font-size: 13px; line-height: 1.35; display: flex; flex-direction: column; gap: 3px; }
+  figcaption span { color: #52525b; }
+  footer { padding: 16px 32px 32px; color: #71717a; font-size: 12px; }
+</style></head><body>
+<header>
+  <h1>Pod Booker: round 4</h1>
+  <p>Student view on a phone (390×844), with the desktop version (1440×900, all 6 spaces) below each. Same sample day in every concept: Thursday, Nov 19, now 11:10 AM; your booking is Pod 215, 1:30–2:30. Click a thumbnail to open the live page (try swiping in the one-at-a-time concepts, or narrow the window).</p>
+</header>
+<h2>One pod at a time on the phone, all six spaces on desktop · 5</h2><div class="grid">
+  <figure>
+    <a class="phone" href="01-editorial-blocks.html" title="Open 01 · Editorial glass, block list">
+      <img src="thumbs/01-editorial-blocks-phone.png" alt="">
+    </a>
+    <a class="desk" href="01-editorial-blocks.html" title="Desktop view">
+      <img src="thumbs/01-editorial-blocks-desktop.png" alt="">
+    </a>
+    <figcaption><b>01 · Editorial glass, block list</b><span>Round-3 Editorial glass made to fit the phone: the morning collapses into one 'Earlier today' row, then one row per booking or free stretch to closing, each free stretch with a single + Book that opens a start-time and length sheet; numeric status line, compact ring tabs, 07's six-column desktop.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="02-editorial-timeline.html" title="Open 02 · Editorial glass, proportional timeline">
+      <img src="thumbs/02-editorial-timeline-phone.png" alt="">
+    </a>
+    <a class="desk" href="02-editorial-timeline.html" title="Desktop view">
+      <img src="thumbs/02-editorial-timeline-desktop.png" alt="">
+    </a>
+    <figcaption><b>02 · Editorial glass, proportional timeline</b><span>Round-3 Editorial glass with a proportional timeline that fits the phone: the morning folds into a thin hatched strip, then now-to-closing on a vertical axis scaled to the card, blocks sized by duration (never shorter than a 44 px tap target), one + Book per free block opening a start-time and length sheet; 07's six-column desktop.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="03-glass-sand.html" title="Open 03 · Glass on sand">
+      <img src="thumbs/03-glass-sand-phone.png" alt="">
+    </a>
+    <a class="desk" href="03-glass-sand.html" title="Desktop view">
+      <img src="thumbs/03-glass-sand-desktop.png" alt="">
+    </a>
+    <figcaption><b>03 · Glass on sand</b><span>Glass Lake's sliding frosted pod cards and floating ring switcher, moved onto Editorial glass's warm sand with soft arcs and reeded glass, under its serif header; the day fits the phone as a proportional timeline that folds the past into one strip, with one + Book per free stretch opening a start/length sheet.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="04-glass-serif.html" title="Open 04 · Glass, serif">
+      <img src="thumbs/04-glass-serif-phone.png" alt="">
+    </a>
+    <a class="desk" href="04-glass-serif.html" title="Desktop view">
+      <img src="thumbs/04-glass-serif-desktop.png" alt="">
+    </a>
+    <figcaption><b>04 · Glass, serif</b><span>The glass-on-sand base (sliding reeded glass cards, floating ring switcher, serif header) with Editorial glass's typographic voice on each card: a big serif pod number and a one-line serif status in numbers, over a rebalanced proportional timeline that still fits the whole day on the phone; one + Book per free stretch opens a start/length sheet.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="05-glass-sand-editorial.html" title="Open 05 · Glass on sand, editorial colors">
+      <img src="thumbs/05-glass-sand-editorial-phone.png" alt="">
+    </a>
+    <a class="desk" href="05-glass-sand-editorial.html" title="Desktop view">
+      <img src="thumbs/05-glass-sand-editorial-desktop.png" alt="">
+    </a>
+    <figcaption><b>05 · Glass on sand, editorial colors</b><span>03 Glass on sand (sliding frosted pod cards, floating glass ring switcher, proportional timeline, one + Book per free stretch opening a start/length sheet) recolored with the Editorial palette of 01/02: maple-tinted classes and sage-tinted sessions with a side rule, grey Booked, pale green dashed free stretches with an outlined + Book, goldenrod Your booking with the star, and serif pod names.</span></figcaption>
+  </figure></div>
+<footer>Static mockups in design/explore4/ (earlier rounds: design/explore/, explore2/, explore3/). Regenerate: node design/explore4/shoot.mjs && node design/explore4/make-index.mjs</footer>
+</body></html>

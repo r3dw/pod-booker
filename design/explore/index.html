@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod Booker · 25 design explorations</title>
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #f2f2f4; color: #18181b; }
+  header { padding: 28px 32px 8px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  header p { margin: 6px 0 0; color: #52525b; font-size: 14px; max-width: 70ch; }
+  h2 { margin: 28px 32px 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: #3f3f46; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; padding: 0 32px 12px; }
+  figure { margin: 0; background: #fff; border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px #0001, 0 4px 16px #0000000d; display: flex; flex-direction: column; gap: 10px; }
+  .phone { display: block; aspect-ratio: 390 / 844; border-radius: 14px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone img, .desk img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .desk { display: block; aspect-ratio: 1440 / 900; border-radius: 6px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone:hover, .desk:hover { outline: 2px solid #2563eb; }
+  figcaption { font-size: 13px; line-height: 1.35; display: flex; flex-direction: column; gap: 3px; }
+  figcaption span { color: #52525b; }
+  footer { padding: 16px 32px 32px; color: #71717a; font-size: 12px; }
+</style></head><body>
+<header>
+  <h1>Pod Booker: 25 design explorations</h1>
+  <p>Student view on a phone (390×844), with the desktop version (1440×900, all 6 spaces) below each. Same sample day in every concept: Thursday, Nov 19, now 11:10 AM; your booking is Pod 215, 1:30–2:30. Click a thumbnail to open the live page (try swiping in the one-at-a-time concepts, or narrow the window).</p>
+</header>
+<h2>All four pods at once · 11</h2><div class="grid">
+  <figure>
+    <a class="phone" href="01-glass-grid.html" title="Open 01 · Glass Grid">
+      <img src="thumbs/01-glass-grid-phone.png" alt="">
+    </a>
+    <a class="desk" href="01-glass-grid.html" title="Desktop view">
+      <img src="thumbs/01-glass-grid-desktop.png" alt="">
+    </a>
+    <figcaption><b>01 · Glass Grid</b><span>Frosted, translucent glass panels float over a softly blurred photo of the pod; all four pods sit side by side as slim half-hour columns with solid, legible booking chips.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="02-swiss-timetable.html" title="Open 02 · Swiss Timetable">
+      <img src="thumbs/02-swiss-timetable-phone.png" alt="">
+    </a>
+    <a class="desk" href="02-swiss-timetable.html" title="Desktop view">
+      <img src="thumbs/02-swiss-timetable-desktop.png" alt="">
+    </a>
+    <figcaption><b>02 · Swiss Timetable</b><span>International Typographic Style timetable: strict grid, hairline rules, a huge day numeral, black and white with one signal red, and bookings set as typographic labels instead of colored boxes.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="03-gantt-lanes.html" title="Open 03 · Gantt Lanes">
+      <img src="thumbs/03-gantt-lanes-phone.png" alt="">
+    </a>
+    <a class="desk" href="03-gantt-lanes.html" title="Desktop view">
+      <img src="thumbs/03-gantt-lanes-desktop.png" alt="">
+    </a>
+    <figcaption><b>03 · Gantt Lanes</b><span>The axis is rotated: time runs left to right and each pod is a horizontal lane, so the phone shows a scroll-snapped timeline anchored on “now” with a sticky lane-label column.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="04-now-next-cards.html" title="Open 04 · Now / Next">
+      <img src="thumbs/04-now-next-cards-phone.png" alt="">
+    </a>
+    <a class="desk" href="04-now-next-cards.html" title="Desktop view">
+      <img src="thumbs/04-now-next-cards-desktop.png" alt="">
+    </a>
+    <figcaption><b>04 · Now / Next</b><span>Glanceability first: a 2×2 grid of big status cards says Free or In use, until when, and what's next, with a mini day-strip on each; tap a card for that pod's full timeline in a bottom sheet.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="05-departure-board.html" title="Open 05 · Departure Board">
+      <img src="thumbs/05-departure-board-phone.png" alt="">
+    </a>
+    <a class="desk" href="05-departure-board.html" title="Desktop view">
+      <img src="thumbs/05-departure-board-desktop.png" alt="">
+    </a>
+    <figcaption><b>05 · Departure Board</b><span>A dark split-flap departure board: each pod is a row of flap tiles (pod, status, until, next) under a blinking 11:10 clock, with a per-pod half-hour timeline set in the same board style.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="06-mosaic.html" title="Open 06 · Mosaic">
+      <img src="thumbs/06-mosaic-phone.png" alt="">
+    </a>
+    <a class="desk" href="06-mosaic.html" title="Desktop view">
+      <img src="thumbs/06-mosaic-desktop.png" alt="">
+    </a>
+    <figcaption><b>06 · Mosaic</b><span>The day as a bright mosaic of half-hour tiles, one column per pod; bookings fuse into rounded pills and free tiles are tappable.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="07-floor-plan.html" title="Open 07 · Floor Plan">
+      <img src="thumbs/07-floor-plan-phone.png" alt="">
+    </a>
+    <a class="desk" href="07-floor-plan.html" title="Desktop view">
+      <img src="thumbs/07-floor-plan-desktop.png" alt="">
+    </a>
+    <figcaption><b>07 · Floor Plan</b><span>A blueprint floor plan of the hallway where each pod is colored by its live status; tap a room to see its day in the sheet below.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="08-radial-clock.html" title="Open 08 · Day Rings">
+      <img src="thumbs/08-radial-clock-phone.png" alt="">
+    </a>
+    <a class="desk" href="08-radial-clock.html" title="Desktop view">
+      <img src="thumbs/08-radial-clock-desktop.png" alt="">
+    </a>
+    <figcaption><b>08 · Day Rings</b><span>A watch-face dial with one ring per pod sweeping 8:30 to 5:00; booked time is colored arcs, a hand marks now, and the next free windows are listed below.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="09-brutalist.html" title="Open 09 · Brutalist">
+      <img src="thumbs/09-brutalist-phone.png" alt="">
+    </a>
+    <a class="desk" href="09-brutalist.html" title="Desktop view">
+      <img src="thumbs/09-brutalist-desktop.png" alt="">
+    </a>
+    <figcaption><b>09 · Brutalist</b><span>Raw web brutalism: yellow and black, thick borders, huge uppercase type and hard-shadow buttons; bookings are black slabs and your booking shouts YOURS.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="10-pastel-lanes.html" title="Open 10 · Soft Lanes">
+      <img src="thumbs/10-pastel-lanes-phone.png" alt="">
+    </a>
+    <a class="desk" href="10-pastel-lanes.html" title="Desktop view">
+      <img src="thumbs/10-pastel-lanes-desktop.png" alt="">
+    </a>
+    <figcaption><b>10 · Soft Lanes</b><span>A friendly pastel student app: each pod is a soft rounded lane with its own hue, bookings are capsules and free time is a dashed tap-to-book outline.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="11-free-slots-feed.html" title="Open 11 · Free Now Feed">
+      <img src="thumbs/11-free-slots-feed-phone.png" alt="">
+    </a>
+    <a class="desk" href="11-free-slots-feed.html" title="Desktop view">
+      <img src="thumbs/11-free-slots-feed-desktop.png" alt="">
+    </a>
+    <figcaption><b>11 · Free Now Feed</b><span>Task-first: a feed answering 'where can I sit right now?', sorted by soonest free pod, with later windows grouped by time and the full calendar one tap away.</span></figcaption>
+  </figure></div>
+<h2>One pod at a time (swipe, rotate, slide) · 14</h2><div class="grid">
+  <figure>
+    <a class="phone" href="12-glass-carousel.html" title="Open 12 · Glass Carousel">
+      <img src="thumbs/12-glass-carousel-phone.png" alt="">
+    </a>
+    <a class="desk" href="12-glass-carousel.html" title="Desktop view">
+      <img src="thumbs/12-glass-carousel-desktop.png" alt="">
+    </a>
+    <figcaption><b>12 · Glass Carousel</b><span>One pod at a time on a frosted-glass card over its own blurred photo; swipe between pods or tap the floating glass pill whose lens slides along.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="13-cover-flow.html" title="Open 13 · 3D Flow">
+      <img src="thumbs/13-cover-flow-phone.png" alt="">
+    </a>
+    <a class="desk" href="13-cover-flow.html" title="Desktop view">
+      <img src="thumbs/13-cover-flow-desktop.png" alt="">
+    </a>
+    <figcaption><b>13 · 3D Flow</b><span>Pods as tall cards on a dark 3D stage: the focused pod faces you with its full day while neighbors turn away at the sides; drag, tap a side card or use the arrows to rotate.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="14-picker-wheel.html" title="Open 14 · Picker Wheel">
+      <img src="thumbs/14-picker-wheel-phone.png" alt="">
+    </a>
+    <a class="desk" href="14-picker-wheel.html" title="Desktop view">
+      <img src="thumbs/14-picker-wheel-desktop.png" alt="">
+    </a>
+    <figcaption><b>14 · Picker Wheel</b><span>A native-feeling drum picker chooses the pod (with a horizontal mini-wheel for the day); the timeline below slides to the selected pod.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="15-card-stack.html" title="Open 15 · Card Stack">
+      <img src="thumbs/15-card-stack-phone.png" alt="">
+    </a>
+    <a class="desk" href="15-card-stack.html" title="Desktop view">
+      <img src="thumbs/15-card-stack-desktop.png" alt="">
+    </a>
+    <figcaption><b>15 · Card Stack</b><span>A tactile deck of paper pod cards: the top card shows that pod's day; flick it left or right to send it to the back, or use the dots and arrows.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="16-rotary-dial.html" title="Open 16 · Rotary Dial">
+      <img src="thumbs/16-rotary-dial-phone.png" alt="">
+    </a>
+    <a class="desk" href="16-rotary-dial.html" title="Desktop view">
+      <img src="thumbs/16-rotary-dial-desktop.png" alt="">
+    </a>
+    <figcaption><b>16 · Rotary Dial</b><span>A brushed-metal selector knob fills the bottom third of the phone: drag it (or tap a number) to click between pods, and the focused pod's day fills the screen above.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="17-cube.html" title="Open 17 · Cube">
+      <img src="thumbs/17-cube-phone.png" alt="">
+    </a>
+    <a class="desk" href="17-cube.html" title="Desktop view">
+      <img src="thumbs/17-cube-desktop.png" alt="">
+    </a>
+    <figcaption><b>17 · Cube</b><span>Each pod's day is printed on one face of a bold, colour-blocked 3D cube; swipe to turn it 90° to the next pod, and on desktop the cube unfolds into a flat net of six panels.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="18-story-pager.html" title="Open 18 · Stories">
+      <img src="thumbs/18-story-pager-phone.png" alt="">
+    </a>
+    <a class="desk" href="18-story-pager.html" title="Desktop view">
+      <img src="thumbs/18-story-pager-desktop.png" alt="">
+    </a>
+    <figcaption><b>18 · Stories</b><span>Each pod is a full-bleed story page: photo and a huge live status up top, the day as a tappable agenda below, a big book-next-slot button, and a segmented bar to tap or swipe through pods.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="19-material-tonal.html" title="Open 19 · Tonal Tabs">
+      <img src="thumbs/19-material-tonal-phone.png" alt="">
+    </a>
+    <a class="desk" href="19-material-tonal.html" title="Desktop view">
+      <img src="thumbs/19-material-tonal-desktop.png" alt="">
+    </a>
+    <figcaption><b>19 · Tonal Tabs</b><span>A Material-style dynamic-colour app: every pod has a seed colour and the whole tonal palette (surfaces, chips, FAB) shifts continuously as you swipe between pod tabs with a morphing indicator.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="20-neon-oled.html" title="Open 20 · Neon Night">
+      <img src="thumbs/20-neon-oled-phone.png" alt="">
+    </a>
+    <a class="desk" href="20-neon-oled.html" title="Desktop view">
+      <img src="thumbs/20-neon-oled-desktop.png" alt="">
+    </a>
+    <figcaption><b>20 · Neon Night</b><span>A pure-black OLED screen where the focused pod's day is drawn in glowing neon: bookings are luminous capsules, the now-line pulses, and glowing orbs up top show which pods are free and switch between them.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="21-editorial.html" title="Open 21 · Editorial">
+      <img src="thumbs/21-editorial-phone.png" alt="">
+    </a>
+    <a class="desk" href="21-editorial.html" title="Desktop view">
+      <img src="thumbs/21-editorial-desktop.png" alt="">
+    </a>
+    <figcaption><b>21 · Editorial</b><span>A magazine spread per pod: a giant serif pod number, a pull-quote status line and the day set like a table of contents with dotted leaders; swipe pages like spreads, and the desktop becomes a six-column newspaper front page.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="22-accordion.html" title="Open 22 · Accordion">
+      <img src="thumbs/22-accordion-phone.png" alt="">
+    </a>
+    <a class="desk" href="22-accordion.html" title="Desktop view">
+      <img src="thumbs/22-accordion-desktop.png" alt="">
+    </a>
+    <figcaption><b>22 · Accordion</b><span>Four stacked pod bars with live badges and mini day-strips; the focused pod smoothly expands into its full timeline while the rest compress, and on desktop the bars become six flexing columns.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="23-peek-carousel.html" title="Open 23 · Peek">
+      <img src="thumbs/23-peek-carousel-phone.png" alt="">
+    </a>
+    <a class="desk" href="23-peek-carousel.html" title="Desktop view">
+      <img src="thumbs/23-peek-carousel-desktop.png" alt="">
+    </a>
+    <figcaption><b>23 · Peek</b><span>A light, airy snap carousel: the focused pod card sits centered with its neighbours peeking in scaled and faded, each card led by a big 'Free now · until 12:00' header, with stretchy pagination; desktop lays all six cards in a row.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="24-terminal.html" title="Open 24 · Terminal">
+      <img src="thumbs/24-terminal-phone.png" alt="">
+    </a>
+    <a class="desk" href="24-terminal.html" title="Desktop view">
+      <img src="thumbs/24-terminal-desktop.png" alt="">
+    </a>
+    <figcaption><b>24 · Terminal</b><span>A green-phosphor CLI: `$ pods show 207` prints an ASCII day timeline and a table of slots, with tappable command chips and swipe to switch pods; desktop becomes a tmux-style grid of six panes.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="25-binder.html" title="Open 25 · Binder">
+      <img src="thumbs/25-binder-phone.png" alt="">
+    </a>
+    <a class="desk" href="25-binder.html" title="Desktop view">
+      <img src="thumbs/25-binder-desktop.png" alt="">
+    </a>
+    <figcaption><b>25 · Binder</b><span>A ring-bound paper planner on a desk: lined pages with handwritten times, sticky notes for classes, highlighter strokes for bookings and a bright sticky note for yours; coloured index tabs flip 3D page turns between pods, and desktop opens the planner to all six pages.</span></figcaption>
+  </figure></div>
+<footer>Static mockups in design/explore/. Regenerate: node design/explore/shoot.mjs && node design/explore/make-index.mjs</footer>
+</body></html>

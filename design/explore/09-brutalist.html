@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>09 · Brutalist</title>
+<meta name="description" content="Raw web brutalism: yellow and black, thick borders, huge uppercase type and hard-shadow buttons; bookings are black slabs and your booking shouts YOURS.">
+<style>
+  :root {
+    --y: #FFE600;
+    --k: #000;
+    --w: #fff;
+    --b: #0038FF;
+    --row: 31px;
+    --tc: 46px;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+    --heavy: "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: var(--k);
+  }
+  * { box-sizing: border-box; border-radius: 0 !important; }
+  html, body { margin: 0; background: var(--y); }
+  body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app { max-width: 640px; margin: 0 auto; padding: 0 0 100px; }
+
+  .bar { display: flex; align-items: stretch; border-bottom: 4px solid var(--k); background: var(--k); color: var(--y); }
+  .bar .logo { font-family: var(--heavy); font-weight: 900; font-size: 22px; letter-spacing: -0.02em; padding: 10px 12px; text-transform: uppercase; line-height: 1; display: flex; align-items: center; }
+  .bar .live { margin-left: auto; font-family: var(--mono); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-left: 3px solid var(--y); }
+  .bar .live i { width: 10px; height: 10px; background: var(--y); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .bar .av { width: 52px; border: 0; border-left: 3px solid var(--y); background: var(--y); color: var(--k); font-family: var(--heavy); font-weight: 900; font-size: 16px; }
+
+  .hero { padding: 12px 14px 10px; border-bottom: 4px solid var(--k); }
+  .hero .kick { font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; }
+  .hero h1 { font-family: var(--heavy); font-weight: 900; font-size: 52px; line-height: .88; letter-spacing: -0.045em; margin: 6px 0 2px; text-transform: uppercase; }
+  .hero h1 span { display: block; font-size: 25px; letter-spacing: -0.02em; line-height: 1; margin-top: 4px; }
+  .controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 10px; margin-top: 12px; }
+  .btn { min-height: 48px; border: 3px solid var(--k); background: var(--w); font-family: var(--heavy); font-weight: 900; font-size: 15px; text-transform: uppercase; box-shadow: 4px 4px 0 var(--k); transition: transform .06s, box-shadow .06s; letter-spacing: -0.01em; }
+  .btn:active, .btn.press { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--k); }
+  .btn.inv { background: var(--k); color: var(--y); }
+  .btn.blu { background: var(--b); color: var(--w); }
+
+  .key { display: flex; flex-wrap: wrap; border-bottom: 4px solid var(--k); font-family: var(--mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+  .key span { padding: 7px 4px; border-right: 2px solid var(--k); display: flex; align-items: center; gap: 5px; flex: 1 1 0; justify-content: center; }
+  .key span:last-child { border-right: 0; }
+  .key b { width: 14px; height: 14px; border: 2px solid var(--k); display: inline-block; }
+
+  .grid { position: relative; display: grid; grid-template-columns: var(--tc) repeat(var(--cols), 1fr); grid-template-rows: calc(var(--row) * 1.6) repeat(17, var(--row)); }
+  .ch { grid-row: 1; height: calc(var(--row) * 1.6); border-right: 3px solid var(--k); border-bottom: 4px solid var(--k); background: var(--k); color: var(--y); font-family: var(--heavy); font-weight: 900; font-size: 22px; letter-spacing: -0.03em; display: flex; align-items: flex-end; padding: 4px 6px; line-height: .9; position: relative; }
+  .ch small { position: absolute; top: 4px; left: 6px; font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: .04em; }
+  .ch:last-child { border-right: 0; }
+  .ch.room { background: var(--w); color: var(--k); }
+  .tm { grid-column: 1; font-family: var(--mono); font-size: 11px; font-weight: 800; padding: 3px 4px 0; border-right: 3px solid var(--k); border-bottom: 1px dashed rgba(0,0,0,.35); }
+  .tm.hb, .cell.hb { border-bottom: 2px solid var(--k); }
+  .tm.half { color: rgba(0,0,0,.45); font-weight: 600; font-size: 10px; }
+  .cell { border: 0; border-right: 3px solid var(--k); border-bottom: 1px dashed rgba(0,0,0,.35); background: transparent; padding: 0; position: relative; font-family: var(--mono); font-size: 11px; font-weight: 800; text-align: left; }
+  .cell.lastcol { border-right: 0; }
+  .cell:hover:not(.past) { background: var(--w); }
+  .cell:hover:not(.past)::after, .cell.sel::after { content: "+ BOOK"; position: absolute; left: 6px; top: 50%; transform: translateY(-50%); }
+  .cell.sel { background: var(--k); color: var(--y); }
+  .cell.past { background: repeating-linear-gradient(45deg, transparent 0 5px, rgba(0,0,0,.28) 5px 6.5px); cursor: not-allowed; }
+  .cell.off { cursor: not-allowed; background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(0,0,0,.12) 6px 7px); }
+
+  .blk { border-right: 3px solid var(--k); border-bottom: 3px solid var(--k); background: var(--k); color: var(--y); padding: 5px 6px; overflow: hidden; display: flex; flex-direction: column; gap: 3px; position: relative; z-index: 1; border-top: 0; border-left: 0; text-align: left; font-family: inherit; }
+  .blk.lastcol { border-right: 0; }
+  .blk .tag { font-family: var(--mono); font-size: 9.5px; font-weight: 800; background: var(--y); color: var(--k); padding: 1px 4px; align-self: flex-start; letter-spacing: .04em; }
+  .blk .nm { font-family: var(--heavy); font-weight: 900; font-size: 13px; line-height: 1; text-transform: uppercase; letter-spacing: -0.02em; }
+  .blk .sb { font-family: var(--mono); font-size: 10px; font-weight: 700; line-height: 1.15; }
+  .blk .tt { font-family: var(--mono); font-size: 10px; font-weight: 700; margin-top: auto; }
+  .blk.booked { background: repeating-linear-gradient(-45deg, var(--k) 0 7px, #2a2a2a 7px 9px); color: var(--w); }
+  .blk.booked .tag { background: var(--w); }
+  .blk.recurring .tag { background: var(--w); }
+  .blk.mine { background: var(--b); color: var(--w); overflow: visible; z-index: 2; outline: 4px solid var(--k); outline-offset: -4px; }
+  .blk.mine .sticker { position: relative; align-self: flex-start; margin: -12px 0 0 -12px; background: var(--w); color: var(--k); border: 3px solid var(--k); font-family: var(--heavy); font-weight: 900; font-size: 15px; padding: 2px 6px; transform: rotate(-5deg); box-shadow: 3px 3px 0 var(--k); letter-spacing: -0.01em; }
+  .blk.past { background: repeating-linear-gradient(45deg, var(--y) 0 5px, rgba(0,0,0,.3) 5px 6.5px); color: var(--k); }
+  .blk.past .tag { background: var(--k); color: var(--y); }
+  .blk.past .nm { text-decoration: line-through; text-decoration-thickness: 3px; }
+
+  .now { position: absolute; left: 0; right: 0; height: 0; border-top: 5px solid var(--k); z-index: 0; pointer-events: none; }
+  .now span { z-index: 4; position: absolute; left: 0; top: -14px; background: var(--k); color: var(--y); font-family: var(--mono); font-weight: 800; font-size: 11px; padding: 4px 5px; }
+
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; background: var(--y); border-top: 4px solid var(--k); padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: center; z-index: 10; }
+  .dock .in { width: 100%; max-width: 612px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dock .msg { grid-column: 1 / -1; font-family: var(--mono); font-weight: 800; font-size: 12px; text-transform: uppercase; display: none; }
+  .dock.picking .msg { display: block; }
+
+  .side { display: none; }
+  @media (min-width: 1024px) {
+    :root { --row: 34px; --tc: 60px; }
+    .app { max-width: none; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto auto auto 1fr; padding: 0; }
+    .bar { grid-column: 1 / -1; }
+    .hero { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 24px; padding: 14px 24px; }
+    .hero h1 { font-size: 88px; display: flex; align-items: baseline; gap: 18px; margin: 4px 0 0; }
+    .hero h1 span { font-size: 34px; }
+    .controls { margin: 0; grid-template-columns: repeat(3, 150px); }
+    .key { grid-column: 1; }
+    .grid { grid-column: 1; }
+    .ch { font-size: 28px; }
+    .blk .nm { font-size: 15px; }
+    .dock { display: none; }
+    .side { display: block; grid-column: 2; grid-row: 3 / span 2; border-left: 4px solid var(--k); }
+    .side section { border-bottom: 4px solid var(--k); padding: 14px 16px; }
+    .side h2 { font-family: var(--heavy); font-weight: 900; font-size: 26px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: -0.03em; line-height: 1; }
+    .side .mb { background: var(--b); color: var(--w); border: 3px solid var(--k); padding: 12px; box-shadow: 5px 5px 0 var(--k); }
+    .side .mb b { font-family: var(--heavy); font-size: 24px; display: block; letter-spacing: -0.02em; }
+    .side .mb span { font-family: var(--mono); font-weight: 700; }
+    .st { display: grid; grid-template-columns: 1fr auto; font-family: var(--mono); font-weight: 700; font-size: 13px; border-top: 2px solid var(--k); }
+    .st:last-child { border-bottom: 2px solid var(--k); }
+    .st b { font-family: var(--heavy); font-size: 16px; padding: 8px 0; }
+    .st span { padding: 8px; align-self: center; }
+    .st span.busy { background: var(--k); color: var(--y); }
+    .side p { font-family: var(--mono); font-size: 12px; font-weight: 700; line-height: 1.4; margin: 0; text-transform: uppercase; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <div class="logo">Pod/Booker</div>
+    <div class="live"><i></i>LIVE</div>
+    <button class="av" id="av" aria-label="Account"></button>
+  </div>
+  <div class="hero">
+    <div>
+      <div class="kick"><span>// Today · <span id="cnt"></span></span><span id="clock"></span></div>
+      <h1 id="day"></h1>
+    </div>
+    <div class="controls">
+      <button class="btn" aria-label="Previous day">← Prev</button>
+      <button class="btn inv">Today</button>
+      <button class="btn" aria-label="Next day">Next →</button>
+    </div>
+  </div>
+  <div class="key">
+    <span><b style="background:var(--k)"></b>Class</span>
+    <span><b style="background:repeating-linear-gradient(-45deg,#000 0 3px,#555 3px 4px)"></b>Booked</span>
+    <span><b style="background:var(--b)"></b>Yours</span>
+    <span><b style="background:var(--y)"></b>Free</span>
+    <span><b style="background:repeating-linear-gradient(45deg,var(--y) 0 3px,#000 3px 4px)"></b>Past</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <aside class="side" id="side"></aside>
+</div>
+<div class="dock" id="dock">
+  <div class="in">
+    <div class="msg" id="msg"></div>
+    <button class="btn blu" id="mybtn">My bookings [1]</button>
+    <button class="btn inv" id="act">Next free →</button>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.POD;
+  const $ = (id) => document.getElementById(id);
+  const desk = matchMedia("(min-width: 1024px)");
+  const mine = P.bookings.find((b) => b.mine);
+  let sel = null;
+
+  $("av").textContent = P.user.initials;
+  const [wd, rest] = P.day.split(", ");
+  $("day").innerHTML = `${wd}<span>${rest}</span>`;
+  $("clock").textContent = `NOW ${P.fmt(P.NOW)}`;
+
+  const kindOf = (b) => b.mine ? "mine" : b.kind === "class" ? "class" : b.kind === "recurring" ? "recurring" : "booked";
+  function split(title) {
+    const m = title.match(/^(\S+ \d+)\s*\((.*)\)$/);
+    return m ? [m[1], m[2]] : [title, ""];
+  }
+
+  function render() {
+    const spaces = desk.matches ? P.spaces : P.pods;
+    $("cnt").textContent = desk.matches ? "6 spaces" : "4 pods";
+    const g = $("grid");
+    g.style.setProperty("--cols", spaces.length);
+    let h = `<div class="ch" style="grid-column:1;background:var(--y);color:var(--k);font-size:11px;font-family:var(--mono)">TIME</div>`;
+    spaces.forEach((s, i) => h += `<div class="ch ${s.kind}" style="grid-column:${i + 2}"><small>${s.kind.toUpperCase()}</small>${s.short}</div>`);
+    const rows = (P.CLOSE - P.OPEN) / 30;
+    for (let r = 0; r < rows; r++) {
+      const t = P.OPEN + r * 30;
+      h += `<div class="tm ${t % 60 ? "half" : ""} ${(t + 30) % 60 ? "" : "hb"}" style="grid-row:${r + 2}">${P.fmt(t, true)}</div>`;
+    }
+    spaces.forEach((s, i) => {
+      const col = i + 2, last = i === spaces.length - 1 ? "lastcol" : "";
+      const canBook = desk.matches || s.studentCanBook;
+      P.slots(s.id).forEach((sl, r) => {
+        if (sl.booking) return;
+        const isSel = sel && sel.space === s.id && sel.start === sl.start;
+        h += `<button class="cell ${last} ${(sl.start + 30) % 60 ? "" : "hb"} ${sl.past ? "past" : ""} ${!canBook ? "off" : ""} ${isSel ? "sel" : ""}" style="grid-column:${col};grid-row:${r + 2}" data-s="${s.id}" data-t="${sl.start}" aria-label="${s.name} ${P.fmt(sl.start)} ${sl.past ? "past" : "free"}" ${sl.past ? "disabled" : ""}></button>`;
+      });
+      P.forSpace(s.id).forEach((b) => {
+        const k = kindOf(b), span = (b.end - b.start) / 30;
+        const [nm, sb] = split(b.title);
+        const tag = k === "class" ? "CLASS" : k === "recurring" ? "SESSION" : k === "mine" ? "" : "BOOKED";
+        const label = k === "mine" ? (desk.matches ? "YOUR BOOKING" : "") : k === "booked" ? "" : nm;
+        h += `<div class="blk ${k} ${last} ${b.end <= P.NOW ? "past" : ""}" style="grid-column:${col};grid-row:${(b.start - P.OPEN) / 30 + 2} / span ${span}">
+          ${k === "mine" ? '<span class="sticker">YOURS!</span>' : `<span class="tag">${tag}</span>`}
+          ${label ? `<span class="nm">${label}</span>` : ""}${sb && span > 2 ? `<span class="sb">${sb}</span>` : ""}
+          ${span > 1 && (desk.matches || span > 2 || !label || label.length < 9) ? `<span class="tt">${P.fmt(b.start, true)}–${P.fmt(b.end, true)}</span>` : ""}</div>`;
+      });
+    });
+    const head = `calc(var(--row) * 1.6)`;
+    h += `<div class="now" style="top:calc(${head} + ${(P.NOW - P.OPEN) / 30} * var(--row))"><span>NOW ${P.fmt(P.NOW, true)}</span></div>`;
+    g.innerHTML = h;
+    renderSide();
+  }
+
+  function renderSide() {
+    if (!desk.matches) return;
+    $("side").innerHTML = `
+      <section><h2>My bookings</h2><div class="mb"><b>POD 215</b><span>TODAY ${P.fmt(mine.start, true)}–${P.fmt(mine.end)}</span></div></section>
+      <section><h2>Right now</h2>${P.spaces.map((s) => { const st = P.status(s.id); return `<div class="st"><b>${s.name.toUpperCase()}</b><span class="${st.busy ? "busy" : ""}">${st.busy ? "BUSY→" + P.fmt(st.until, true) : "FREE→" + P.fmt(st.until, true)}</span></div>`; }).join("")}</section>
+      <section><h2>Rules</h2><p>${P.rules}</p></section>`;
+  }
+
+  function pick(spaceId, start) {
+    sel = { space: spaceId, start };
+    const s = P.spaces.find((x) => x.id === spaceId);
+    const next = P.forSpace(spaceId).find((b) => b.start > start);
+    const end = Math.min(start + 60, next ? next.start : P.CLOSE);
+    $("dock").classList.add("picking");
+    $("msg").textContent = `>> ${s.name} · ${P.fmt(start, true)}–${P.fmt(end)}`;
+    $("act").textContent = "BOOK IT →";
+    render();
+  }
+  $("grid").addEventListener("click", (e) => {
+    const c = e.target.closest(".cell");
+    if (!c || c.disabled || c.classList.contains("off")) return;
+    pick(+c.dataset.s, +c.dataset.t);
+  });
+  $("act").onclick = () => {
+    if (sel) { sel = null; $("dock").classList.remove("picking"); $("act").textContent = "Next free →"; render(); return; }
+    let best = null;
+    P.pods.forEach((p) => { const w = P.freeWindows(p.id)[0]; if (w && (!best || w.start < best.start)) best = { ...w, id: p.id }; });
+    if (best) pick(best.id, best.start);
+  };
+  desk.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

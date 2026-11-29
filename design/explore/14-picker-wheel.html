@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>14 · Picker Wheel</title>
+<meta name="description" content="A native-feeling drum picker chooses the pod (with a horizontal mini-wheel for the day); the timeline below slides to the selected pod.">
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #fff; --ink: #1d1d1f; --ink2: #6e6e73; --ink3: #aeaeb2; --line: rgba(0,0,0,.08);
+    --tint: #0a66d6; --free: #1a9a50; --free-bg: #eaf7ef; --class: #5856d6; --class-bg: #eeeefc; --mine: #e8710a; --red: #e5332a;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  body { overflow: hidden; }
+  .wheel, .hwheel { user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .app { height: 100dvh; display: flex; flex-direction: column; padding: 0 14px calc(10px + env(safe-area-inset-bottom)); }
+
+  header { display: flex; align-items: center; gap: 8px; height: 52px; flex: none; }
+  .brand { font-weight: 700; font-size: 17px; }
+  .live { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink2); font-weight: 500; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--free); position: relative; }
+  .live i::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--free); opacity: 0; animation: ring 2s infinite; }
+  @keyframes ring { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(1.6); opacity: 0; } }
+  .sp { flex: 1; }
+  .linkbtn { color: var(--tint); font-size: 15px; font-weight: 500; height: 44px; padding: 0 6px; }
+  .av { width: 44px; height: 44px; display: grid; place-items: center; }
+  .av span { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(#8e8e93, #636366); color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+
+  /* day header + horizontal wheel */
+  .dayhead { display: flex; align-items: center; flex: none; }
+  .dayhead h1 { margin: 0; font-size: 20px; letter-spacing: -.02em; flex: 1; white-space: nowrap; }
+  .step { width: 40px; height: 44px; display: grid; place-items: center; color: var(--tint); }
+  .todaybtn { color: var(--tint); font-weight: 600; font-size: 15px; height: 44px; padding: 0 4px 0 8px; }
+  .hwheel-wrap { position: relative; flex: none; margin: 2px -14px 8px; height: 58px; }
+  .hwheel { height: 100%; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; perspective: 500px; }
+  .hwheel::-webkit-scrollbar { display: none; }
+  .hwheel .pad { flex: 0 0 calc(50% - 30px); }
+  .dayitem { flex: 0 0 60px; height: 58px; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; will-change: transform, opacity; }
+  .dayitem small { font-size: 11px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: .04em; }
+  .dayitem b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dayitem.sel b { color: #fff; }
+  .dayitem.sel small { color: rgba(255,255,255,.85); }
+  .dayitem.has::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--mine); margin-top: 1px; }
+  .hband { position: absolute; left: 50%; top: 2px; bottom: 2px; width: 54px; margin-left: -27px; border-radius: 14px; background: var(--tint); pointer-events: none; z-index: -1; }
+  .hwheel-wrap::before, .hwheel-wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; z-index: 2; pointer-events: none; }
+  .hwheel-wrap::before { left: 0; background: linear-gradient(90deg, var(--bg), transparent); }
+  .hwheel-wrap::after { right: 0; background: linear-gradient(-90deg, var(--bg), transparent); }
+  .hwheel-wrap { isolation: isolate; }
+
+  /* vertical drum picker */
+  .picker { position: relative; flex: none; height: 180px; background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .picker .band { position: absolute; left: 8px; right: 8px; top: 72px; height: 36px; border-radius: 9px; background: #eeeef1; pointer-events: none; }
+  .picker::before, .picker::after { content: ""; position: absolute; left: 0; right: 0; height: 64px; z-index: 2; pointer-events: none; }
+  .picker::before { top: 0; background: linear-gradient(var(--card) 10%, rgba(255,255,255,0)); }
+  .picker::after { bottom: 0; background: linear-gradient(rgba(255,255,255,0), var(--card) 90%); }
+  .wheel { position: relative; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; perspective: 600px; perspective-origin: 50% 50%; overscroll-behavior: contain; }
+  .wheel::-webkit-scrollbar { display: none; }
+  .wheel .pad { height: 72px; }
+  .row { height: 36px; scroll-snap-align: center; display: flex; align-items: center; gap: 10px; padding: 0 22px; width: 100%; font-size: 20px; will-change: transform, opacity; transform-origin: 50% 50%; }
+  .row .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .row .nm { font-weight: 500; flex: 1; text-align: left; }
+  .row .st { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  .row.sel .nm { font-weight: 600; }
+  .wheel-hint { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; }
+  .wheel-hint button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); }
+  .wheel-hint button:hover { color: var(--tint); }
+  .picker .row { padding-right: 60px; }
+
+  /* timeline */
+  .tlcard { position: relative; flex: 1; min-height: 0; margin-top: 10px; background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .layer { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 10px 12px 10px 4px; }
+  .tlhead { display: flex; align-items: baseline; gap: 8px; padding: 0 4px 6px 12px; flex: none; }
+  .tlhead h2 { margin: 0; font-size: 17px; }
+  .tlhead span { font-size: 13px; color: var(--ink2); }
+  .tlhead .pill { margin-left: auto; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 99px; }
+  .tl { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 44px 1fr; }
+  .hrs { position: relative; }
+  .hrs span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .lane { position: relative; }
+  .hrs .nl { right: 12px; color: var(--red); font-weight: 700; font-size: 10px; }
+  .gl { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+  .blk { position: absolute; left: 0; right: 0; border-radius: 8px; padding: 3px 9px; font-size: 13px; line-height: 1.2; overflow: hidden; text-align: left; display: flex; align-items: center; gap: 8px; }
+  .blk small { font-size: 12px; color: inherit; opacity: .75; font-variant-numeric: tabular-nums; margin-left: auto; white-space: nowrap; }
+  .blk.class { background: var(--class-bg); color: var(--class); font-weight: 600; box-shadow: inset 3px 0 0 var(--class); }
+  .blk.booked { background: repeating-linear-gradient(135deg, #f0f0f2 0 5px, #e6e6e9 5px 10px); color: var(--ink2); }
+  .blk.mine { background: var(--mine); color: #fff; font-weight: 700; }
+  .blk.free { background: var(--free-bg); color: var(--free); font-weight: 600; box-shadow: inset 0 0 0 1px rgba(26,154,80,.3); }
+  .blk.free:hover { background: #d8f0e1; }
+  .blk.free .plus { width: 22px; height: 22px; border-radius: 50%; background: var(--free); color: #fff; display: grid; place-items: center; flex: none; margin-left: 6px; }
+  .blk.past { opacity: .45; filter: grayscale(1); }
+  .blk.free.past { background: repeating-linear-gradient(135deg, #f6f6f7 0 3px, #fff 3px 6px); box-shadow: none; }
+  .now { position: absolute; left: -10px; right: 0; height: 2px; background: var(--red); z-index: 3; pointer-events: none; }
+  .now::before { content: ""; position: absolute; left: 0; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+  .nowt { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; font-weight: 700; color: var(--red); z-index: 3; }
+  .demo { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 5; background: rgba(29,29,31,.86); color: #fff; font-size: 13px; padding: 9px 12px; border-radius: 10px; display: none; }
+  .demo.show { display: block; }
+
+  /* desktop pieces */
+  .side, .cols { display: none; }
+
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; }
+  .sheet { position: fixed; z-index: 31; left: 8px; right: 8px; bottom: 8px; background: #fff; border-radius: 16px; padding: 18px; transform: translateY(115%); transition: transform .3s cubic-bezier(.2,.9,.25,1); max-width: 440px; margin: 0 auto; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+  .open .scrim { opacity: 1; pointer-events: auto; } .open .sheet { transform: none; }
+  .sheet h3 { margin: 0; font-size: 19px; } .sheet p { margin: 4px 0 14px; color: var(--ink2); font-size: 14px; }
+  .seg { display: flex; background: #eeeef0; border-radius: 9px; padding: 2px; margin-bottom: 14px; }
+  .seg button { flex: 1; height: 40px; border-radius: 7px; font-size: 14px; font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .seg button:disabled { color: var(--ink3); }
+  .cta { width: 100%; height: 50px; border-radius: 12px; background: var(--tint); color: #fff; font-size: 16px; font-weight: 600; }
+
+  @media (min-width: 1024px) {
+    body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; display: grid; grid-template-columns: 260px 1fr; grid-template-rows: 56px 1fr; gap: 0 20px; padding: 0 24px 20px; }
+    header { grid-column: 1 / -1; }
+    .dayhead, .hwheel-wrap, .picker, .tlcard { display: none; }
+    .side { display: flex; flex-direction: column; gap: 14px; }
+    .side h1 { margin: 4px 0 0; font-size: 22px; letter-spacing: -.02em; }
+    .side .dnav { display: flex; align-items: center; gap: 2px; margin-left: -10px; }
+    .group { background: var(--card); border-radius: 14px; overflow: hidden; }
+    .group h4 { margin: 0; padding: 10px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); font-weight: 600; }
+    .item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; text-align: left; font-size: 15px; border-top: 1px solid var(--line); }
+    .item .st { margin-left: auto; font-size: 12px; color: var(--ink2); }
+    .item .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+    .item.sel { background: var(--tint); color: #fff; }
+    .item.sel .st { color: rgba(255,255,255,.85); }
+    .item:not(.sel):hover { background: #f2f2f4; }
+    .legend { display: grid; gap: 6px; padding: 10px 14px 12px; font-size: 13px; color: var(--ink2); }
+    .legend span { display: flex; align-items: center; gap: 8px; }
+    .legend i { width: 14px; height: 14px; border-radius: 4px; }
+    .cols { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; height: calc(100vh - 76px); min-height: 620px; }
+    .col { position: relative; background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: box-shadow .2s; }
+    .col.focus { box-shadow: 0 0 0 2px var(--tint), 0 8px 24px rgba(10,102,214,.15); }
+    .col .layer { padding: 10px 8px 10px 2px; }
+    .col .tl { grid-template-columns: 34px 1fr; }
+    .col .tlhead { flex-direction: column; gap: 2px; padding-left: 10px; }
+    .col .tlhead .pill { margin-left: 0; }
+    .col .blk { font-size: 12px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 3px 7px; }
+    .col .blk small { margin-left: 0; font-size: 11px; }
+    .col .blk.free .plus { position: absolute; right: 5px; top: 5px; width: 18px; height: 18px; margin: 0; }
+    .col .hrs span { right: 6px; }
+    .col .hrs .nl { right: 3px; font-size: 9.5px; }
+    .col .tlhead .pill { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="brand">Pod Booker</span>
+    <span class="live"><i></i>Live</span>
+    <span class="sp"></span>
+    <button class="linkbtn">My bookings</button>
+    <button class="av" aria-label="Account"><span id="av"></span></button>
+  </header>
+
+  <div class="dayhead">
+    <h1 id="day"></h1>
+    <button class="step" id="dprev" aria-label="Previous day"><svg width="10" height="16" viewBox="0 0 10 16"><path d="M8 2 2 8l6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="step" id="dnext" aria-label="Next day"><svg width="10" height="16" viewBox="0 0 10 16"><path d="m2 2 6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="todaybtn" id="dtoday">Today</button>
+  </div>
+  <div class="hwheel-wrap"><div class="hband"></div><div class="hwheel" id="hwheel" aria-label="Day"></div></div>
+
+  <div class="picker">
+    <div class="band"></div>
+    <div class="wheel" id="wheel" role="listbox" aria-label="Pod" tabindex="0"></div>
+    <div class="wheel-hint">
+      <button id="up" aria-label="Previous pod"><svg width="16" height="10" viewBox="0 0 16 10"><path d="m2 8 6-6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
+      <button id="down" aria-label="Next pod"><svg width="16" height="10" viewBox="0 0 16 10"><path d="m2 2 6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+
+  <div class="tlcard" id="tlcard"><div class="demo" id="demo">Mockup: every day shows Thursday’s sample bookings.</div></div>
+
+  <aside class="side" id="side"></aside>
+  <main class="cols" id="cols"></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" role="dialog" aria-modal="true"><h3 id="shT"></h3><p id="shS"></p><div class="seg" id="seg"></div><button class="cta" id="cta">Book</button></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const P = window.POD, $ = (s) => document.querySelector(s);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const kindOf = (b) => b.mine ? "mine" : (b.kind === "class" || b.kind === "recurring") ? "class" : "booked";
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("#av").textContent = P.user.initials;
+
+  const statusOf = (s) => { const st = P.status(s.id); return st.busy ? { c: "var(--red)", t: `busy · ${P.fmt(st.until, true)}`, long: `In use until ${P.fmt(st.until)}`, bg: "#fdecea" } : { c: "var(--free)", t: `free · ${P.fmt(st.until, true)}`, long: `Free now until ${P.fmt(st.until)}`, bg: "var(--free-bg)" }; };
+
+  // ---- days (weekdays, two weeks) ----
+  const DAYS = []; const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  for (let d = 16; d <= 27; d++) { const wd = (d - 16 + 1) % 7; if (wd === 0 || wd === 6) continue; DAYS.push({ d, wd, label: `${names[wd]}, November ${d}` }); }
+  let dayIdx = DAYS.findIndex((x) => x.d === 19);
+  const hw = $("#hwheel");
+  hw.innerHTML = `<span class="pad"></span>` + DAYS.map((x, i) => `<button class="dayitem${x.d === 19 ? " has" : ""}" data-i="${i}" aria-label="${x.label}"><small>${names[x.wd].slice(0, 3)}</small><b>${x.d}</b></button>`).join("") + `<span class="pad"></span>`;
+  const dayItems = [...hw.querySelectorAll(".dayitem")];
+  function hwPaint() {
+    const c = hw.scrollLeft + hw.clientWidth / 2;
+    let best = 0, bd = 1e9;
+    dayItems.forEach((el, i) => {
+      const d = (el.offsetLeft + el.offsetWidth / 2 - c) / 60;
+      el.style.transform = `rotateY(${Math.max(-60, Math.min(60, d * 16))}deg) scale(${1 - Math.min(.25, Math.abs(d) * .05)})`;
+      el.style.opacity = Math.max(.25, 1 - Math.abs(d) * .16);
+      if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
+    });
+    dayItems.forEach((el, i) => el.classList.toggle("sel", i === best && bd < .5));
+    if (best !== dayIdx) setDay(best, false);
+  }
+  function setDay(i, scroll = true) {
+    dayIdx = Math.max(0, Math.min(DAYS.length - 1, i));
+    $("#day").textContent = DAYS[dayIdx].label.replace(/^(\w+), November/, (m, w) => `${w.slice(0, 3)}, Nov`).replace("Thu, Nov 19", P.day);
+    $("#demo").classList.toggle("show", DAYS[dayIdx].d !== 19);
+    if (scroll) scrollDay(true);
+    renderSide();
+  }
+  const scrollDay = (smooth) => { const el = dayItems[dayIdx]; hw.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - hw.clientWidth / 2, behavior: smooth && !reduced ? "smooth" : "auto" }); };
+  hw.addEventListener("scroll", () => requestAnimationFrame(hwPaint), { passive: true });
+  hw.addEventListener("click", (e) => { const b = e.target.closest(".dayitem"); if (b) setDay(+b.dataset.i); });
+  $("#dprev").onclick = () => setDay(dayIdx - 1); $("#dnext").onclick = () => setDay(dayIdx + 1);
+  $("#dtoday").onclick = () => setDay(DAYS.findIndex((x) => x.d === 19));
+
+  // ---- pod wheel ----
+  const pods = P.pods, ROW = 36, wheel = $("#wheel");
+  wheel.innerHTML = `<div class="pad"></div>` + pods.map((s, i) => { const st = statusOf(s); return `<button class="row" role="option" data-i="${i}"><span class="dot" style="background:${st.c}"></span><span class="nm">${s.name}</span><span class="st">${st.t}</span></button>`; }).join("") + `<div class="pad"></div>`;
+  const rows = [...wheel.querySelectorAll(".row")];
+  let podIdx = pods.findIndex((s) => s.short === "215");
+  function paintWheel() {
+    const c = wheel.scrollTop + wheel.clientHeight / 2;
+    rows.forEach((el) => {
+      const d = (el.offsetTop + ROW / 2 - c) / ROW;
+      el.style.transform = `rotateX(${Math.max(-80, Math.min(80, -d * 24))}deg) translateZ(${-Math.abs(d) * 6}px)`;
+      el.style.opacity = Math.max(.15, 1 - Math.abs(d) * .32);
+    });
+    const i = Math.max(0, Math.min(pods.length - 1, Math.round(wheel.scrollTop / ROW)));
+    if (i !== podIdx) select(i, i > podIdx ? 1 : -1);
+  }
+  wheel.addEventListener("scroll", () => requestAnimationFrame(paintWheel), { passive: true });
+  const scrollWheel = (i, smooth) => wheel.scrollTo({ top: i * ROW, behavior: smooth && !reduced ? "smooth" : "auto" });
+  wheel.addEventListener("click", (e) => { const r = e.target.closest(".row"); if (r) scrollWheel(+r.dataset.i, true); });
+  $("#up").onclick = () => scrollWheel(Math.max(0, podIdx - 1), true);
+  $("#down").onclick = () => scrollWheel(Math.min(pods.length - 1, podIdx + 1), true);
+  wheel.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); $("#down").click(); } if (e.key === "ArrowUp") { e.preventDefault(); $("#up").click(); } });
+  // mouse drag on the drum (touch scrolls natively)
+  let drag = null;
+  wheel.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { e.preventDefault(); drag = { y: e.clientY, t: wheel.scrollTop, m: false }; wheel.style.scrollSnapType = "none"; } });
+  addEventListener("pointermove", (e) => { if (drag) { const dy = e.clientY - drag.y; if (Math.abs(dy) > 3) drag.m = true; wheel.scrollTop = drag.t - dy; } });
+  addEventListener("pointerup", () => { if (!drag) return; const m = drag.m; drag = null; wheel.style.scrollSnapType = ""; if (m) { scrollWheel(Math.round(wheel.scrollTop / ROW), true); wheel.addEventListener("click", (e) => e.stopImmediatePropagation(), { once: true, capture: true }); } });
+
+  // ---- timeline ----
+  function layerHTML(s, H) {
+    const y = (m) => ((m - P.OPEN) / (P.CLOSE - P.OPEN)) * H, st = statusOf(s);
+    let lane = "", hrs = "", cur = P.OPEN; const items = [];
+    for (let m = 540; m < P.CLOSE; m += 60) { lane += `<div class="gl" style="top:${y(m)}px"></div>`; if (Math.abs(m - P.NOW) > 14) { const h = ((m / 60 | 0) + 11) % 12 + 1; hrs += `<span style="top:${y(m)}px">${innerWidth >= 1024 ? h : h + (m < 720 ? " AM" : " PM")}</span>`; } }
+    const free = (a, b) => { if (a < P.NOW) { items.push({ a, b: Math.min(b, P.NOW), k: "free", past: true }); a = Math.min(b, P.NOW); } if (b > a) items.push({ a, b, k: "free" }); };
+    for (const b of P.forSpace(s.id)) { if (b.start > cur) free(cur, b.start); items.push({ a: b.start, b: b.end, k: kindOf(b), bk: b, past: b.end <= P.NOW }); cur = b.end; }
+    if (cur < P.CLOSE) free(cur, P.CLOSE);
+    for (const it of items) {
+      const h = y(it.b) - y(it.a), css = `top:${y(it.a) + 1}px;height:${h - 2}px`, cls = `blk ${it.k}${it.past ? " past" : ""}`, time = h >= 20 ? `<small>${P.range(it.a, it.b)}</small>` : "";
+      if (it.k === "free") {
+        if (it.past) lane += `<div class="${cls}" style="${css}"></div>`;
+        else if (!s.studentCanBook) lane += `<div class="${cls}" style="${css}">Free ${time}</div>`;
+        else lane += `<button class="${cls}" style="${css}" data-book="${s.id}" data-a="${it.a}" data-b="${it.b}" aria-label="Book ${s.name} ${P.range(it.a, it.b)}">Free ${time}<span class="plus" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 1v8M1 5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>`;
+      } else lane += `<div class="${cls}" style="${css}"><span>${it.k === "mine" ? "★ Your booking" : it.k === "booked" ? "Booked" : esc(it.bk.title)}</span>${time}</div>`;
+    }
+    lane += `<div class="now" style="top:${y(P.NOW)}px"></div>`;
+    hrs += `<span class="nl" style="top:${y(P.NOW)}px">${P.fmt(P.NOW, true)}</span>`;
+    return `<div class="tlhead"><h2>${s.name}</h2><span>${s.capacity} seats</span><span class="pill" style="background:${st.bg};color:${st.c}">${st.long}</span></div>
+      <div class="tl"><div class="hrs">${hrs}</div><div class="lane">${lane}</div></div>`;
+  }
+  const card = $("#tlcard");
+  function makeLayer(host, s) {
+    const L = document.createElement("div"); L.className = "layer";
+    host.appendChild(L);
+    L.innerHTML = layerHTML(s, 100);
+    const H = L.querySelector(".tl").clientHeight - 4;
+    L.innerHTML = layerHTML(s, H);
+    return L;
+  }
+  let curLayer = null;
+  function select(i, dir) {
+    podIdx = i;
+    rows.forEach((r, k) => { r.classList.toggle("sel", k === i); r.setAttribute("aria-selected", k === i); });
+    if (innerWidth >= 1024) return;
+    const old = curLayer; curLayer = makeLayer(card, pods[i]);
+    if (old && !reduced) {
+      const o = { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" };
+      old.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateY(${-24 * dir}px)` }], o).onfinish = () => old.remove();
+      curLayer.animate([{ opacity: 0, transform: `translateY(${24 * dir}px)` }, { opacity: 1, transform: "none" }], o);
+    } else if (old) old.remove();
+  }
+
+  // ---- desktop ----
+  function renderSide() {
+    if (innerWidth < 1024) return;
+    const side = $("#side");
+    const dnav = `<div class="dnav"><button class="step" data-d="-1" aria-label="Previous day"><svg width="10" height="16" viewBox="0 0 10 16"><path d="M8 2 2 8l6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><button class="step" data-d="1" aria-label="Next day"><svg width="10" height="16" viewBox="0 0 10 16"><path d="m2 2 6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button><button class="todaybtn" data-today>Today</button></div>`;
+    side.innerHTML = `<div><h1>${DAYS[dayIdx].d === 19 ? P.day : DAYS[dayIdx].label}</h1>${dnav}</div>
+      <div class="group"><h4>Spaces</h4>${P.spaces.map((s) => { const st = statusOf(s); return `<button class="item${s.id === focusId ? " sel" : ""}" data-sid="${s.id}"><span class="dot" style="background:${st.c}"></span>${s.name}<span class="st">${st.t}</span></button>`; }).join("")}</div>
+      <div class="group"><h4>Days</h4>${DAYS.slice(0, 5).map((x) => `<button class="item${DAYS.indexOf(x) === dayIdx ? " sel" : ""}" data-di="${DAYS.indexOf(x)}">${x.label.replace(", November", ", Nov")}${x.d === 19 ? '<span class="st">★ yours</span>' : ""}</button>`).join("")}</div>
+      <div class="group legend"><span><i style="background:var(--free-bg);box-shadow:inset 0 0 0 1px rgba(26,154,80,.4)"></i>Free · click to book</span><span><i style="background:var(--class-bg);box-shadow:inset 3px 0 0 var(--class)"></i>Class / session</span><span><i style="background:repeating-linear-gradient(135deg,#eee 0 3px,#d8d8dc 3px 6px)"></i>Booked</span><span><i style="background:var(--mine)"></i>★ Your booking</span><span><i style="background:var(--red);height:2px"></i>Now</span></div>`;
+  }
+  let focusId = 5;
+  $("#side").addEventListener("click", (e) => {
+    const it = e.target.closest("[data-sid]"); if (it) { focusId = +it.dataset.sid; renderSide(); document.querySelectorAll(".col").forEach((c) => c.classList.toggle("focus", +c.dataset.sid === focusId)); return; }
+    const di = e.target.closest("[data-di]"); if (di) return setDay(+di.dataset.di, false);
+    const d = e.target.closest("[data-d]"); if (d) return setDay(dayIdx + +d.dataset.d, false);
+    if (e.target.closest("[data-today]")) setDay(DAYS.findIndex((x) => x.d === 19), false);
+  });
+  function renderCols() {
+    const cols = $("#cols"); cols.innerHTML = "";
+    P.spaces.forEach((s) => { const c = document.createElement("section"); c.className = "col" + (s.id === focusId ? " focus" : ""); c.dataset.sid = s.id; cols.appendChild(c); makeLayer(c, s); });
+  }
+
+  // ---- booking sheet ----
+  let pend;
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-book]"); if (!b) return;
+    const s = P.spaces.find((x) => x.id === +b.dataset.book), a = +b.dataset.a, end = +b.dataset.b;
+    pend = { s, a, max: Math.min(120, end - a), len: Math.min(60, end - a) };
+    $("#shT").textContent = `Book ${s.name}`; $("#shS").textContent = `${DAYS[dayIdx].label} · free ${P.range(a, end)}`;
+    seg(); document.body.classList.add("open");
+  });
+  function seg() { $("#seg").innerHTML = [30, 60, 90, 120].map((m) => `<button data-m="${m}" aria-pressed="${m === pend.len}" ${m > pend.max ? "disabled" : ""}>${m < 60 ? m + " min" : m / 60 + " h"}</button>`).join(""); $("#cta").textContent = `Book ${P.range(pend.a, pend.a + pend.len)}`; }
+  $("#seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { pend.len = +b.dataset.m; seg(); } });
+  $("#scrim").onclick = () => document.body.classList.remove("open");
+  $("#cta").onclick = () => { $("#cta").textContent = "✓ Requested (mock)"; setTimeout(() => document.body.classList.remove("open"), 700); };
+
+  // ---- init ----
+  function init() {
+    if (innerWidth >= 1024) { setDay(dayIdx, false); renderCols(); return; }
+    setDay(dayIdx, false); scrollDay(false); hwPaint();
+    scrollWheel(podIdx, false); paintWheel();
+    card.querySelectorAll(".layer").forEach((l) => l.remove()); curLayer = null;
+    select(podIdx, 1);
+  }
+  init();
+  let rt, wasDesk = innerWidth >= 1024;
+  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const d = innerWidth >= 1024; if (d !== wasDesk || d) { wasDesk = d; init(); } else { card.querySelectorAll(".layer").forEach((l) => l.remove()); curLayer = null; select(podIdx, 1); } }, 120); });
+})();
+</script>
+</body>
+</html>
