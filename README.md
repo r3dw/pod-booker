@@ -35,16 +35,22 @@ Pod Booker puts one live calendar in front of everyone.
 | Book Room 208 | | ✓ | ✓ |
 | Book Room 213 | | | ✓ |
 | Cancel own upcoming bookings; "My bookings" list and history | ✓ | ✓ | ✓ |
-| Book for someone else, quick walk-ins | | | ✓ |
+| Book for someone else, quick walk-ins (start now, end on a half hour) | | | ✓ |
+| Warned before booking someone over their limits; override is explicit and logged | | | ✓ |
 | Add classes and recurring sessions (expanded to dated bookings) | | | ✓ |
 | Import classes from a Registrar export (.xlsx/.csv) | | | ✓ |
-| Cancel any booking, one date or "this and later" of a series | | | ✓ |
+| Cancel any booking, one date or "this and later" of a series (with a reason) | | | ✓ |
+| History of cancellations and overrides (who, when, why) | | | ✓ |
+| See who cancelled your booking and why | ✓ | ✓ | ✓ |
 | Change people's roles | | | ✓ |
 
 **Booking rules** (enforced in the database): Monday–Friday, 8:30 AM–5:00 PM, America/Chicago;
 nothing in the past. Students and instructors book in half-hour steps, up to 7 days ahead; staff
 and imported classes can use quarter hours. Students: at most 2 hours per booking and one upcoming
-booking at a time. Instructors: at most 3 hours per booking and three upcoming bookings. The spaces are closed on University holidays, Thanksgiving week and between
+booking at a time. Instructors: at most 3 hours per booking and three upcoming bookings. Walk-ins
+count toward these limits, are for today only, and end on a half hour. Staff can book for someone
+past their limits only with an explicit, logged override, and must give a reason when cancelling
+someone else's booking. The spaces are closed on University holidays, Thanksgiving week and between
 quarters; during finals week only staff and classes can book; reading days show a banner.
 
 ## The interface (v2)
@@ -104,6 +110,11 @@ Supabase Realtime ──► every open calendar refetches that day
   (staff: all rows). Every write goes through a `SECURITY DEFINER` function (`create_booking`,
   `cancel_booking`, `staff_walkin`, `create_series`, `cancel_series`, `set_user_role`) that checks the
   caller's role and the booking rules in one place. Anonymous users get nothing.
+- **Accountability.** Every cancellation records who, when and why (`cancelled_by`, `cancelled_at`,
+  `cancel_reason`), and cancellations and staff overrides go into `booking_changes`, a history only
+  staff can read. Staff booking for someone get that person's rules checked
+  (`booking_policy_check`); the database refuses a booking that breaks them unless staff confirm the
+  override, so the warning can't be skipped by calling the API directly.
 - **No double-booking.** A Postgres exclusion constraint (`btree_gist`, `space_id WITH =, during WITH &&`,
   active bookings only) makes overlaps impossible, even for two clicks at the same instant.
   A per-user advisory lock stops two quick clicks from both passing the "one upcoming booking" rule.
@@ -129,7 +140,9 @@ falls back to refreshing every 15 s while the live connection is down.
 - `profiles(id = Clerk user id, email, display_name, role)`
 - `spaces(id, name, kind room|pod, capacity, bookable_by role[])`
 - `bookings(space_id, starts_at, ends_at, during tstzrange, kind class|recurring|reservation|walkin,
-  title, booked_for, booked_by, series_id, status active|cancelled)`
+  title, booked_for, booked_by, series_id, status active|cancelled, cancelled_by, cancelled_at, cancel_reason)`
+- `booking_changes(booking_id, action cancel|override|move, reason, details, changed_by, changed_at)`:
+  staff-only history
 - `calendar_days(day, kind closed|staff_only|note, label)`: holidays, breaks, finals week and
   reading days, seeded from the 2026–27 academic calendar
 
@@ -138,10 +151,11 @@ constraint keeps working and a series can be cancelled by id.
 
 ## Tests
 
-`supabase/tests/01_rls_and_rules.sql`: about 80 SQL assertions run as anonymous, each role, and a
+`supabase/tests/01_rls_and_rules.sql`: about 95 SQL assertions run as anonymous, each role, and a
 user with no profile: the uchicago.edu check, RLS on every table, the privacy of `calendar_public`,
 every booking rule, the overlap constraint, series conflicts, closed and finals-week days,
-quarter-hour rules, the Registrar import, role changes, and that broadcast
+quarter-hour rules, the Registrar import, role changes, cancellation records, staff overrides and
+walk-in rules, and that broadcast
 payloads contain no names. It runs inside a transaction that is rolled back, so it never changes
 real data.
 
@@ -205,17 +219,15 @@ PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
   is for staff to create the account in Clerk → Users.
 - Supabase free projects pause after a week without activity.
 - Pods 206, 207 and 215 show the Pod 216 photo (captioned) until each has its own.
-- **Staff bookings skip the person's limits without a warning.** When staff book for someone
-  (a walk-in or a reservation for a person), that person's length, upcoming-booking and advance
-  limits aren't checked, and walk-ins don't count toward a student's one-upcoming-booking limit.
-  This lets the desk handle exceptions, but it shouldn't happen blindly: a warning with an explicit
-  override, recorded in the database, is planned (`PLAN.md`, item 2b).
 
 ## v2 (Dec 1) and next
 
 **Done for v2:** the visual revamp (phone-first carousel, availability rings, two-tap booking,
-short-screen support, CLC branding) and instructor booking limits.
+short-screen support, CLC branding); instructor booking limits; who cancelled and why, with a
+staff-only history; staff overrides that are never blind; walk-ins that count toward limits, are for
+today only and end on a half hour.
 
-**Still planned** (see `PLAN.md`): record who cancelled a booking and why; move/cancel with a reason
-and a notification; instructor priority; a staff-only warnings log and blocking; a Staff tools tab for
-next year's closed days; usage tracking. The v1 plan is in `PLAN-v1.md`.
+**Next** (see `PLAN.md`): show the person's role; room QR codes on the doors; a branded sign-in page;
+staff move a booking with a reason and notify the person; instructor priority; a staff-only warnings
+log and blocking; a Staff tools tab for next year's closed days; staff tools in the v2 look; usage
+tracking. The v1 plan is in `PLAN-v1.md`.

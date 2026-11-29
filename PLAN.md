@@ -9,12 +9,19 @@ v1 (shipped Nov 17) and its decisions, schema, RLS design and day-by-day history
 Items are listed in priority order (the visual revamp's place can move). Each database change comes with SQL tests in
 `supabase/tests/`.
 
-**Status (Nov 29):** item 3 (visual revamp) is done and live, plus the after-5 PM notice from item 9.
-Everything else below is still open; items 1, 2, 2b, 4, 6 and 7 change the database.
+**Status (Nov 29):** done and live: item 1 (who cancelled and why), item 2b (staff overrides,
+including walk-in rules), item 3 (visual revamp) and the after-5 PM notice from item 9.
+Planned before the fair: item 11 (role shown, room QR codes, branded sign-in) and the demo script.
+Still open, likely after the fair: items 2, 4, 5, 6, 7, 8, the rest of 9, and staff tools styling.
 
 ---
 
-## 1. Accountability: who cancelled and why *(from the Nov 17 security review)*
+## 1. Accountability: who cancelled and why *(from the Nov 17 security review; done Nov 29)*
+
+*Built:* `bookings.cancelled_by/cancelled_at/cancel_reason`, a staff-only `booking_changes` history,
+reasons required when staff cancel someone else's booking, a class or a series, booking history in
+staff booking details, Staff tools → History, and "cancelled by staff · reason" in My bookings.
+Migration `20261129000000_cancel_audit_staff_overrides.sql`.
 
 Today a cancellation only sets `status = 'cancelled'`. Nobody can tell who did it, when, or why,
 and staff can cancel anything, including past bookings.
@@ -34,7 +41,15 @@ and staff can cancel anything, including past bookings.
 - Notify the person: an in-app `notifications` table, shown on their next sign-in.
 - **Decide:** email as well? It needs a sender (Resend's free tier), which adds a new service.
 
-## 2b. Staff overrides, never blind *(added Nov 29)*
+## 2b. Staff overrides, never blind *(added and done Nov 29)*
+
+*Built:* `booking_policy_check`, the override warning with "Book anyway" (+ optional note) in the
+booking and walk-in sheets, database refusal without `p_override`, overrides logged in
+`booking_changes`. **Decided:** walk-ins count toward the upcoming-booking limit; walk-ins are for
+today only; "Walk-in now" ends on a half hour. Migrations `20261129000000_…` and
+`20261130000000_walkins_count_today_only.sql`.
+
+*Original plan:*
 
 Today the booking limits in `create_booking` (length, upcoming bookings, how far ahead) only apply
 when a student or instructor books **for themselves**. When staff book for someone (a walk-in or
@@ -52,7 +67,7 @@ Staff should be able to override most policies, but not blindly.
   of reasons, so the warning can't be skipped by calling the function directly.
 - Record overrides: who overrode which rule, when, and the note (on the booking or in
   `booking_changes` from item 1), visible to staff in the booking details.
-- **Decide:** should walk-ins count toward a student's upcoming-booking limit?
+- ~~**Decide:** should walk-ins count toward a student's upcoming-booking limit?~~ Yes (Nov 29).
 
 ## 3. Visual revamp: phone-first, modern look *(done Nov 29, live)*
 
@@ -151,6 +166,16 @@ taken by hand.
 - Check that the Supabase project hasn't paused (free projects pause after a week without
   activity), especially after Thanksgiving week.
 - Rename the Supabase project to `pod-booker` (dashboard only).
+
+## 11. Added Nov 29 (from staff testing)
+
+- **Show the person's role** (student / instructor) in the header or account menu; today only staff
+  get a visible cue (the Staff tools link).
+- **Room QR codes on the doors:** each code opens the calendar on that room (after sign-in). If the
+  person can't book that room, show a message and links to the rooms they can book.
+- **Branded sign-in page** (see item 9).
+- **Staff tools in the v2 look** (sand background, glass panels, serif headings); they still use the
+  v1 styling. *(After the fair.)*
 
 ## 10. For the fair (Dec 1)
 

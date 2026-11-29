@@ -43,10 +43,16 @@
 .pb .logo { width: 112px; height: auto; display: block; flex: none; }
 .pb .brandsep { width: 1px; align-self: stretch; background: var(--line); margin: 4px 0; }
 .pb .app-name { font-family: var(--serif); font-size: 19px; line-height: 1.05; letter-spacing: -.01em; white-space: nowrap; }
-.pb .app-name small { display: flex; align-items: center; gap: 5px; font-family: var(--sans); font-size: 11px; letter-spacing: .04em; margin-top: 3px; }
-.pb .live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pb .app-name small { display: flex; align-items: center; gap: 6px; font-family: var(--sans); font-size: 11.5px; font-weight: 650; letter-spacing: .04em; margin-top: 3px; }
 .pb .conn-live { color: var(--free-tx); }
 .pb .conn-wait { color: #9a6a00; }
+.pb .conn-down { color: var(--busy-tx); }
+.pb .env { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; color: #fff; }
+.pb .env-local { background: #1d4ed8; }
+.pb .env-preview { background: #6d28d9; }
+.pb .env-demo { background: #475569; }
+.pb .role-pill { font-size: 12px; font-weight: 650; color: var(--ink-2); background: rgba(42,37,32,.06); border-radius: 12px; padding: 3px 9px; margin-right: 2px; white-space: nowrap; }
+@media (max-width: 359px) { .pb .role-pill { display: none; } }
 .pb .top-r { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .pb .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; color: var(--ink); }
 .pb .icon-btn:hover { background: rgba(42,37,32,.05); }
@@ -68,6 +74,9 @@
 .pb .note b { font-weight: 650; }
 .pb .note.warn { background: #fdf3dc; border-color: #ecd49a; color: #5c4300; }
 .pb .note.err { background: var(--busy-t); border-color: #f1b4ad; color: var(--busy-tx); }
+.pb .qr-note { flex-wrap: wrap; }
+.pb .qr-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb .qr-links button { height: 34px; padding: 0 12px; border-radius: 17px; background: #fff; border: 1px solid #ecd49a; font-weight: 650; color: var(--ink); }
 .pb .note .note-btn { margin-left: auto; flex: none; font-weight: 650; color: var(--maroon); white-space: nowrap; }
 
 /* Frosted reeded glass */
@@ -210,6 +219,8 @@
   .pb .dhead .walkin { margin-top: 6px; align-self: flex-start; font-size: 12px; font-weight: 650; color: #8a5a00; }
   .pb .dhead .walkin:hover { text-decoration: underline; }
   .pb .dgrid-body { flex: 1; min-height: 0; }
+  .pb .dhead { border-radius: 14px; transition: background .4s, box-shadow .4s; }
+  .pb .dhead.flash { background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px var(--gold); }
   .pb .axis { position: relative; }
   .pb .axis span { position: absolute; right: 6px; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .pb .axis .nowtag { right: 0; background: var(--maroon); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 8px; z-index: 4; }

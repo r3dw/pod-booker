@@ -51,5 +51,6 @@ export default function Preview() {
     booked_for: role === "staff" && !mine && kind !== "class" && kind !== "recurring" ? { email: `student${i}@uchicago.edu`, display_name: `Student ${i}` } : null,
   }));
   const profile: Profile = { id: "demo", email: "alex@uchicago.edu", display_name: "Alex Kim", role };
-  return <DayView profile={profile} spaces={SPACES} initialDay={day} demo={{ slots, now: chicagoTime(day, h * 60 + (m || 0)).getTime() }} />;
+  const space = q.get("space") ?? undefined;
+  return <DayView profile={profile} spaces={SPACES} initialDay={day} initialSpace={space} demo={{ slots, now: chicagoTime(day, h * 60 + (m || 0)).getTime() }} />;
 }

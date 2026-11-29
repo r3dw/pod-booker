@@ -51,7 +51,9 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/">["search
     .eq("active", true)
     .order("id");
 
-  const { day } = await searchParams;
+  const { day, space } = await searchParams;
   const initialDay = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
-  return <DayView profile={profile as Profile} spaces={(spaces ?? []) as Space[]} initialDay={initialDay} />;
+  // Door QR codes link to /?space=215: open the calendar on that room.
+  const initialSpace = typeof space === "string" && /^\d{1,4}$/.test(space) ? space : undefined;
+  return <DayView profile={profile as Profile} spaces={(spaces ?? []) as Space[]} initialDay={initialDay} initialSpace={initialSpace} />;
 }

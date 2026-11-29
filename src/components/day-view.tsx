@@ -59,11 +59,14 @@ export default function DayView({
   profile,
   spaces,
   initialDay,
+  initialSpace,
   demo,
 }: {
   profile: Profile;
   spaces: Space[];
   initialDay?: string;
+  /** Room number from a door QR code (/?space=215): open on that space. */
+  initialSpace?: string;
   /** Dev preview only (/dev/preview): fixed bookings and clock, nothing is fetched. */
   demo?: { slots: Slot[]; now: number };
 }) {
@@ -77,7 +80,7 @@ export default function DayView({
   const [loadedDay, setLoadedDay] = useState<string | null>(demo ? (initialDay ?? null) : null);
   const [error, setError] = useState<string | null>(null);
   const [conn, setConn] = useState<"connecting" | "live" | "retrying">("connecting");
-  const live = conn === "live";
+  const live = conn === "live" || !!demo;
   const [selection, setSelection] = useState<Selection | null>(null);
   const [photoSpace, setPhotoSpace] = useState<Space | null>(null);
   const [mineOpen, setMineOpen] = useState(false);
@@ -234,7 +237,23 @@ export default function DayView({
     return [...own.filter((s) => s.kind === "room"), ...own.filter((s) => s.kind === "pod")];
   }, [spaces, profile.role]);
 
+  // Door QR code target: the space whose number matches, and whether this person can book it.
+  const qrSpace = initialSpace ? spaces.find((s) => s.name.match(/\d+/)?.[0] === initialSpace) : undefined;
+  const qrIndex = qrSpace ? columns.findIndex((s) => s.id === qrSpace.id) : -1;
+  const [qrDismissed, setQrDismissed] = useState(false);
+  const qrBlocked = qrSpace && qrIndex < 0 && !qrDismissed ? qrSpace : null;
+
   const today = demo ? (initialDay ?? todayChicago()) : todayChicago();
+  // Which copy of the app this is, so development pages are easy to tell apart.
+  const envTag = demo
+    ? "Demo"
+    : process.env.NODE_ENV === "development"
+      ? "Local"
+      : process.env.NEXT_PUBLIC_VERCEL_ENV === "preview"
+        ? "Preview"
+        : null;
+  const envTitle =
+    envTag === "Demo" ? "Sample data, nothing is saved" : envTag === "Local" ? "Local dev server" : envTag === "Preview" ? "Vercel preview deployment" : undefined;
   const nowM = nowFor(day, today, now);
   const isToday = day === today;
   const inHours = isToday && nowM > OPEN && nowM < CLOSE;
@@ -351,6 +370,25 @@ export default function DayView({
     track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: instant || reduced ? "auto" : "smooth" });
   }, []);
 
+  // Desktop: briefly highlight a space's column (door QR codes, links in the notice).
+  const [flash, setFlash] = useState<number | null>(null);
+  const highlight = useCallback((id: number) => {
+    setFlash(id);
+    window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 2400);
+  }, []);
+  // Open on the space from the door QR code, once the cards are laid out.
+  const qrDone = useRef(false);
+  useEffect(() => {
+    if (qrDone.current || qrIndex < 0) return;
+    if (window.innerWidth < 1024 && !tlH) return; // phones: wait until the cards have their size
+    qrDone.current = true;
+    const id = columns[qrIndex].id;
+    requestAnimationFrame(() => {
+      go(qrIndex, true);
+      highlight(id);
+    });
+  }, [qrIndex, tlH, go, highlight, columns]);
+
   useLayoutEffect(() => {
     placeLens();
     const onResize = () => placeLens();
@@ -410,15 +448,27 @@ export default function DayView({
             <span className="brandsep" aria-hidden="true" />
             <div className="app-name">
               Pod Booker
-              <small
-                className={live || demo ? "conn-live" : "conn-wait"}
-                title={live ? "Changes appear instantly" : conn === "connecting" ? "Connecting to live updates…" : "Live connection unavailable; refreshing every 15 seconds"}
-              >
-                <span className="live-dot" aria-hidden="true" />
-                {demo ? "Preview" : live ? "Live" : conn === "connecting" ? "Connecting" : "Auto-refresh"}
+              <small>
+                {/* Connection: the word alone, in its color. */}
+                <span
+                  className={live ? "conn-live" : conn === "connecting" ? "conn-wait" : "conn-down"}
+                  title={live ? "Changes appear instantly" : conn === "connecting" ? "Connecting to live updates…" : "Live connection lost; refreshing every 15 seconds"}
+                >
+                  {live ? "Live" : conn === "connecting" ? "Connecting" : "Reconnecting"}
+                </span>
+                {envTag && (
+                  <span className={`env env-${envTag.toLowerCase()}`} title={envTitle}>
+                    {envTag}
+                  </span>
+                )}
               </small>
             </div>
             <div className="top-r">
+              {!isStaff && (
+                <span className="role-pill" title={`You're signed in as ${profile.role === "student" ? "a student" : "an instructor"}`}>
+                  {profile.role === "student" ? "Student" : "Instructor"}
+                </span>
+              )}
               {isStaff && (
                 <Link href="/staff" className="staff-link">
                   Staff<span className="sl-long">&nbsp;tools</span>
@@ -454,8 +504,29 @@ export default function DayView({
           </div>
         </div>
 
-        {(error || note || staffOnly || dayOver) && (
+        {(error || note || staffOnly || dayOver || qrBlocked) && (
           <div className="notes">
+            {qrBlocked && (
+              <div className="note warn qr-note" role="status">
+                <span>
+                  <b>{qrBlocked.name}</b> is for {bookableText(qrBlocked).toLowerCase().replace("anyone can book", "everyone")}. You can book:
+                </span>
+                <span className="qr-links">
+                  {columns.map((c, i) => (
+                    <button
+                      key={c.id}
+                      onClick={() => {
+                        setQrDismissed(true);
+                        go(i);
+                        highlight(c.id);
+                      }}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            )}
             {error && <p className="note err">Couldn’t load bookings: {error}</p>}
             {note && !isClosed && (
               <p className="note"><span><b>{note}:</b> the pods are open for study. Book as usual.</span></p>
@@ -549,7 +620,7 @@ export default function DayView({
               <div className="dgrid">
                 <div />
                 {info.map((it) => (
-                  <div key={it.space.id} className="dhead">
+                  <div key={it.space.id} className={`dhead${flash === it.space.id ? " flash" : ""}`}>
                     <div className="kk">
                       <span>{it.space.kind === "pod" ? "Pod" : "Room"} · {it.space.capacity}</span>
                       <span>{bookableText(it.space).replace("Instructors and staff", "Instr. + staff").replace("Anyone can book", "Everyone")}</span>
