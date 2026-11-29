@@ -155,32 +155,48 @@ export type LaneMode = "full" | "folded" | "expanded" | "capped";
 export function laneLayout(blocks: Block[], nowM: number, H: number, expanded: boolean) {
   if (nowM <= OPEN || nowM >= CLOSE) {
     const list = blocksFrom(blocks, OPEN);
-    return { mode: "full" as LaneMode, laneH: H, list, Y: layout(list, H), from: OPEN };
+    return { mode: "full" as LaneMode, from: OPEN, list, ...fit(list, H) };
   }
   const withRow = H - EARLIER_ROW;
   if (expanded) {
     const list = blocksFrom(blocks, OPEN);
-    return { mode: "expanded" as LaneMode, laneH: withRow, list, Y: layout(list, withRow), from: OPEN };
+    return { mode: "expanded" as LaneMode, from: OPEN, list, ...fit(list, withRow) };
   }
-  const futH = (CLOSE - nowM) * CAP;
+  const fut = blocksFrom(blocks, nowM);
+  // The upcoming part never shrinks below its blocks' tappable minimums.
+  const futH = Math.max((CLOSE - nowM) * CAP, minTotal(fut));
   if (futH < H - 60) {
     const pastH = H - futH;
     const past = blocks
       .filter((it) => it.a < nowM)
       .map((it) => ({ ...it, b: Math.min(it.b, nowM), past: true, split: it.b > nowM }));
-    const fut = blocksFrom(blocks, nowM);
     const Yp = layout(past, pastH), Yf = layout(fut, futH);
     fut.forEach((it) => (it.y = (it.y ?? 0) + pastH));
     return {
       mode: "capped" as LaneMode,
-      laneH: H,
-      list: [...past, ...fut],
-      Y: (m: number) => (m <= nowM ? Yp(m) : pastH + Yf(m)),
       from: OPEN,
+      list: [...past, ...fut],
+      laneH: H,
+      scroll: false,
+      Y: (m: number) => (m <= nowM ? Yp(m) : pastH + Yf(m)),
     };
   }
-  const list = blocksFrom(blocks, nowM);
-  return { mode: "folded" as LaneMode, laneH: withRow, list, Y: layout(list, withRow), from: nowM };
+  return { mode: "folded" as LaneMode, from: nowM, list: fut, ...fit(fut, withRow) };
+}
+
+const minOfBlock = (it: Block) => (it.past ? 22 : it.k === "free" ? 50 : 40);
+const minTotal = (list: Block[]) => list.reduce((n, it) => n + minOfBlock(it), 0);
+
+/**
+ * Fit blocks into height H. Short screens (landscape phones, small windows) can't hold every
+ * block at a tappable size; then the lane scrolls at a comfortable scale (≥ 60 px per hour).
+ */
+function fit(list: Block[], H: number) {
+  const need = minTotal(list);
+  if (need <= H || !list.length) return { laneH: H, scroll: false, Y: layout(list, H) };
+  const span = list[list.length - 1].b - list[0].a;
+  const h = Math.max(need + 40, span); // 1 px per minute = 60 px per hour
+  return { laneH: h, scroll: true, Y: layout(list, h) };
 }
 
 /** "2h 20m", "50m" */

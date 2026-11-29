@@ -103,6 +103,8 @@
 .pb .earlier svg { margin-left: auto; flex: none; transition: transform .25s; }
 .pb .earlier[aria-expanded="true"] svg { transform: rotate(180deg); }
 .pb .tlb { flex: 1; min-height: 0; display: flex; }
+.pb .tlb.scroll { overflow-y: auto; overscroll-behavior: contain; align-items: flex-start; padding-top: 10px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%); }
+.pb .tlb.scroll .lane { min-width: 0; }
 .pb .gut { width: 42px; flex: none; position: relative; }
 .pb .gut span { position: absolute; right: 7px; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pb .gut .nowt { right: 2px; background: var(--maroon); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 8px; z-index: 3; }
@@ -155,6 +157,37 @@
 
 .pb .desk { display: none; }
 @media (min-width: 640px) and (max-width: 1023px) { .pb .card { width: 420px; } }
+
+/* Short screens (phones in landscape, small windows): compact chrome so the timeline keeps
+   its height; the timeline itself scrolls if the day still doesn't fit. */
+@media (max-width: 1023px) and (max-height: 640px) {
+  .pb .head { max-width: 760px; }
+  .pb .top { margin-top: 6px; padding: 4px 6px 4px 12px; border-radius: 18px; }
+  .pb .logo { width: 92px; }
+  .pb .app-name { font-size: 16px; }
+  .pb .app-name small { margin-top: 1px; }
+  .pb .day { padding-top: 2px; }
+  .pb .day h1 { font-size: 17px; }
+  .pb .icon-btn { width: 38px; height: 38px; }
+  .pb .today-btn { min-height: 34px; }
+  .pb .notes { margin-top: 4px; }
+  .pb .track { padding-top: 4px; }
+  .pb .card { padding: 10px 12px 8px; border-radius: 22px; }
+  .pb .card-h { padding-bottom: 6px; }
+  .pb .card-h h2 { font-size: 24px; }
+  .pb .card-h .meta { display: none; }
+  .pb .state { min-height: 28px; padding: 3px 10px 3px 8px; font-size: 13px; }
+  .pb .card .legend { display: none; }
+  .pb .dock { height: 64px; }
+  .pb .pill { height: 56px; padding: 4px; }
+  .pb .sw { height: 48px; }
+  .pb .sw svg { width: 40px; height: 40px; }
+  .pb .lens { top: 4px; bottom: 4px; }
+}
+/* Landscape phones: wider cards so the day reads at a glance. */
+@media (max-width: 1023px) and (max-height: 640px) and (orientation: landscape) {
+  .pb .card { width: min(560px, calc(100vw - 48px)); max-width: none; }
+}
 
 /* Desktop: six columns on one reeded glass sheet */
 @media (min-width: 1024px) {

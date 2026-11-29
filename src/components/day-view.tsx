@@ -711,9 +711,9 @@ function Lane({
           <IconChevron />
         </button>
       )}
-      <div className="tlb">
-        <div className="gut" aria-hidden="true">{gut}</div>
-        <div className="lane">
+      <div className={`tlb${L?.scroll ? " scroll" : ""}`}>
+        <div className="gut" aria-hidden="true" style={L?.scroll ? { height: L.laneH } : undefined}>{gut}</div>
+        <div className="lane" style={L?.scroll ? { height: L.laneH, flex: "1 0 auto" } : undefined}>
           {L && (L.mode === "expanded" || L.mode === "capped") && <div className="veil" style={{ height: yNow }} />}
           {lines}
           {L?.list.map((blk, i) => (
