@@ -229,11 +229,13 @@ select tests.ok((select bool_and(title = 'MPCS 51238') from public.calendar_publ
 
 select tests.login('t_staff');
 select tests.ok(public.cancel_series((select series_id from public.bookings where title = 'MPCS 51238' limit 1),
-                                     (select max(starts_at) from public.bookings where title = 'MPCS 51238')) = 1,
+                                     (select max(starts_at) from public.bookings where title = 'MPCS 51238'),
+                                     'Last class moved online') = 1,
                 'staff cancel "this and later" (last date only)');
 select tests.ok((select count(*) >= 1 from public.bookings where title = 'MPCS 51238' and status = 'active'),
                 'earlier dates of the series stay booked');
-select tests.ok(public.cancel_series((select series_id from public.bookings where title = 'MPCS 51238' limit 1)) >= 1,
+select tests.ok(public.cancel_series((select series_id from public.bookings where title = 'MPCS 51238' limit 1),
+                                     null, 'Course cancelled') >= 1,
                 'staff cancel the rest of a series');
 select tests.ok((select count(*) = 0 from public.bookings where title = 'MPCS 51238' and status = 'active'),
                 'no active dates left in the series');
@@ -247,7 +249,11 @@ do $$
 begin
   if extract(isodow from now() at time zone 'America/Chicago') between 1 and 5
      and (now() at time zone 'America/Chicago')::time between '08:30' and '16:30' then
-    perform tests.ok(public.staff_walkin(6::smallint, 't_sb', 60, null) is not null, 'staff log a walk-in');
+    -- t_sb already has an upcoming booking (made for them by staff above), so this breaks their rule.
+    perform tests.fails($q$select public.staff_walkin(6::smallint, 't_sb', 60, null)$q$,
+                        'booking rules', 'walk-in for a student at their limit needs an override');
+    perform tests.ok(public.staff_walkin(6::smallint, 't_sb', 60, null, true, 'Desk exception') is not null,
+                     'staff log a walk-in (override confirmed)');
   else
     raise notice 'skip - walk-in test (outside open hours)';
   end if;
@@ -317,6 +323,45 @@ select tests.login('t_sb');
 select tests.ok((select count(*) = 3 from public.calendar_days), 'profiled users can read calendar days');
 select tests.login('t_ghost');
 select tests.ok((select count(*) = 0 from public.calendar_days), 'user without profile cannot read calendar days');
+
+------------------------------------------------------------------------------
+-- Cancellations record who, when and why; staff overrides are never blind
+------------------------------------------------------------------------------
+
+set local role authenticated;
+select tests.login('t_staff');
+-- t_sa already has an upcoming booking (Pod 206, 10–12 on tests.day()).
+select tests.ok((select bool_or(v ~* 'upcoming booking') from unnest(public.booking_policy_check('t_sa', 5::smallint, tests.at(16), tests.at(16, 30))) v),
+                'policy check lists the student''s existing booking');
+select tests.ok((select bool_or(v ~* 'isn''t open to students') from unnest(public.booking_policy_check('t_sa', 2::smallint, tests.at(16), tests.at(16, 30))) v),
+                'policy check flags a room students can''t book');
+select tests.ok(cardinality(public.booking_policy_check('t_staff', 2::smallint, tests.at(16), tests.at(16, 30))) = 0,
+                'staff have no booking limits');
+select tests.fails($$select public.create_booking(5::smallint, tests.at(16), tests.at(16, 30), 'reservation', null, 't_sa')$$,
+                   'booking rules', 'staff booking for a student over their limit needs an override');
+select public.create_booking(5::smallint, tests.at(16), tests.at(16, 30), 'reservation', null, 't_sa', null, true, 'Exam week exception') as override_id \gset
+select tests.ok((select action = 'override' and reason = 'Exam week exception' and changed_by = 't_staff' and details::text ~* 'upcoming'
+                 from public.booking_changes where booking_id = :'override_id'),
+                'override is logged with the broken rules and the note');
+
+select tests.fails(format($$select public.cancel_booking(%L)$$, :'override_id'),
+                   'reason', 'staff need a reason to cancel someone else''s booking');
+select public.cancel_booking(:'override_id', 'Student asked to move it');
+select tests.ok((select status = 'cancelled' and cancelled_by = 't_staff' and cancel_reason = 'Student asked to move it' and cancelled_at is not null
+                 from public.bookings where id = :'override_id'),
+                'cancel records who, when and why');
+select tests.ok((select count(*) = 1 from public.booking_changes where booking_id = :'override_id' and action = 'cancel'),
+                'the cancellation is in the change history');
+select tests.ok(exists (select 1 from public.bookings where booked_for = 't_sa' and cancelled_by = 't_sa' and cancel_reason is null),
+                'a student cancelling their own booking is recorded, no reason needed');
+select tests.fails($$select public.cancel_series(gen_random_uuid())$$, 'reason', 'cancelling a series needs a reason');
+
+select tests.login('t_sa');
+select tests.ok((select count(*) = 0 from public.booking_changes), 'students cannot read the change history');
+select tests.ok((select cancel_reason = 'Student asked to move it' from public.bookings where id = :'override_id'),
+                'the student sees why their booking was cancelled');
+select tests.fails($$select public.booking_policy_check('t_sb', 5::smallint, now(), now() + interval '1 hour')$$,
+                   'Only staff', 'students cannot check other people''s rules');
 
 ------------------------------------------------------------------------------
 -- Realtime payload carries no names; raw constraint holds even for the owner

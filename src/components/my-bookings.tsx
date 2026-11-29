@@ -6,7 +6,16 @@ import { btn, btnDanger } from "@/components/ui";
 import { dayOf, formatDay, formatRange } from "@/lib/time";
 import type { Kind, Profile, Space } from "@/lib/types";
 
-type Mine = { id: string; space_id: number; starts_at: string; ends_at: string; kind: Kind; status: "active" | "cancelled" };
+type Mine = {
+  id: string;
+  space_id: number;
+  starts_at: string;
+  ends_at: string;
+  kind: Kind;
+  status: "active" | "cancelled";
+  cancelled_by?: string | null;
+  cancel_reason?: string | null;
+};
 
 const OPEN_KEY = "pod-booker:my-bookings-open";
 const PAST_DAYS = 90;
@@ -62,7 +71,7 @@ export function MyBookings({
 
   const base = useCallback(
     // RLS already limits non-staff to their own rows; the filter matters for staff.
-    () => supabase.from("bookings").select("id, space_id, starts_at, ends_at, kind, status").eq("booked_for", profile.id),
+    () => supabase.from("bookings").select("id, space_id, starts_at, ends_at, kind, status, cancelled_by, cancel_reason").eq("booked_for", profile.id),
     [supabase, profile.id],
   );
 
@@ -213,8 +222,11 @@ export function MyBookings({
                     {" "}
                     · {when(b)}
                     {b.kind === "walkin" && " · walk-in"}
-                    {b.status === "cancelled" && " · cancelled"}
+                    {b.status === "cancelled" && (b.cancelled_by && b.cancelled_by !== profile.id ? " · cancelled by staff" : " · cancelled")}
                   </span>
+                  {b.status === "cancelled" && b.cancel_reason && (
+                    <span className="block text-xs text-zinc-600 dark:text-zinc-400">Reason: {b.cancel_reason}</span>
+                  )}
                 </li>
               ))}
             </ul>

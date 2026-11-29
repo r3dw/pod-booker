@@ -126,6 +126,72 @@ function ErrorText({ error }: { error: string | null }) {
 }
 
 // ---------------------------------------------------------------------------
+// Staff overrides, never blind: when staff book for someone, check that person's rules
+// first (booking_policy_check) and require an explicit "Book anyway". The database refuses
+// without the override and logs it when given.
+
+function usePolicyCheck(supabase: SupabaseClient, forId: string | null, spaceId: number, startIso: string | null, endIso: string | null) {
+  const [broken, setBroken] = useState<string[]>([]);
+  useEffect(() => {
+    let stale = false;
+    if (!forId || !startIso || !endIso) {
+      Promise.resolve().then(() => !stale && setBroken([]));
+      return () => {
+        stale = true;
+      };
+    }
+    supabase
+      .rpc("booking_policy_check", { p_for: forId, p_space_id: spaceId, p_starts_at: startIso, p_ends_at: endIso })
+      .then(({ data, error }) => {
+        if (!stale) setBroken(error ? [] : ((data as string[] | null) ?? []));
+      });
+    return () => {
+      stale = true;
+    };
+  }, [supabase, forId, spaceId, startIso, endIso]);
+  return broken;
+}
+
+function OverrideBox({
+  broken,
+  confirmed,
+  setConfirmed,
+  note,
+  setNote,
+}: {
+  broken: string[];
+  confirmed: boolean;
+  setConfirmed: (v: boolean) => void;
+  note: string;
+  setNote: (v: string) => void;
+}) {
+  if (!broken.length) return null;
+  return (
+    <div className="rounded-2xl bg-[#fdf3dc] p-4 text-sm text-[#5c4300]" role="alert">
+      <p className="font-semibold">This breaks their booking rules:</p>
+      <ul className="mt-1 list-inside list-disc space-y-0.5">
+        {broken.map((b) => (
+          <li key={b}>{b}</li>
+        ))}
+      </ul>
+      <label className="mt-3 flex items-start gap-2 font-medium">
+        <input type="checkbox" className="mt-0.5 h-4 w-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        Book anyway (staff override, recorded in History)
+      </label>
+      {confirmed && (
+        <input
+          className={`${field} mt-2`}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Why? (optional, saved with the override)"
+          maxLength={500}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 
 function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onChanged, onOpenMine, demoUpcoming }: Props & { selection: Extract<Selection, { type: "new" }> }) {
   const { space, day, a, b } = selection;
@@ -161,6 +227,17 @@ function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onCh
   const [person, setPerson] = useState<Person | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [override, setOverride] = useState(false);
+  const [overrideNote, setOverrideNote] = useState("");
+  const forOther = isStaff && (kind === "reservation" || kind === "walkin") && person?.id && person.id !== profile.id ? person.id : null;
+  const broken = usePolicyCheck(
+    supabase,
+    forOther,
+    space.id,
+    startMin === undefined ? null : chicagoTime(day, startMin).toISOString(),
+    startMin === undefined ? null : chicagoTime(day, startMin + duration).toISOString(),
+  );
+  const needsOverride = broken.length > 0 && !override;
 
   async function submit() {
     if (startMin === undefined) return;
@@ -173,6 +250,8 @@ function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onCh
       p_kind: kind,
       p_title: kind === "class" || kind === "recurring" || kind === "walkin" ? title || null : null,
       p_booked_for: kind === "class" || kind === "recurring" ? null : (person?.id ?? null),
+      p_override: broken.length > 0 && override,
+      p_override_note: broken.length > 0 && override ? overrideNote || null : null,
     });
     setBusy(false);
     if (error) return setError(error.message);
@@ -288,6 +367,12 @@ function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onCh
         </div>
       )}
 
+      {isStaff && (
+        <div className="mt-3">
+          <OverrideBox broken={broken} confirmed={override} setConfirmed={setOverride} note={overrideNote} setNote={setOverrideNote} />
+        </div>
+      )}
+
       <ErrorText error={error} />
 
       <div className="mt-5">
@@ -296,8 +381,8 @@ function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onCh
             Open My bookings
           </button>
         ) : (
-        <button className="pb-cta" disabled={busy || startMin === undefined || durations.length === 0} onClick={submit}>
-          {busy ? "Booking…" : startMin === undefined ? "Book" : `Book ${short(startMin)}–${formatClock(startMin + duration)}`}
+        <button className="pb-cta" disabled={busy || startMin === undefined || durations.length === 0 || needsOverride} onClick={submit}>
+          {busy ? "Booking…" : startMin === undefined ? "Book" : `${broken.length ? "Book anyway" : "Book"} ${short(startMin)}–${formatClock(startMin + duration)}`}
         </button>
         )}
         <button className="pb-quiet" onClick={onClose}>
@@ -310,6 +395,8 @@ function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onCh
 
 // ---------------------------------------------------------------------------
 
+type ChangeRow = { id: number; action: string; reason: string | null; details: string[] | null; changed_at: string; by: { email: string; display_name: string | null } | null };
+
 function Details({ selection, profile, supabase, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "existing" }> }) {
   const { slot, space } = selection;
   const isStaff = profile.role === "staff";
@@ -318,12 +405,37 @@ function Details({ selection, profile, supabase, onClose, onChanged }: Props & {
   const [nowMs] = useState(() => Date.now());
   const ended = new Date(slot.ends_at).getTime() <= nowMs;
   const canCancel = isStaff || (slot.is_mine && !ended);
+  // Staff give a reason when it isn't their own booking (someone else's, a class or a session).
+  const [confirming, setConfirming] = useState<null | "one" | "series">(null);
+  const [reason, setReason] = useState("");
+  const needsReason = confirming === "series" || (isStaff && !slot.is_mine);
+  const [history, setHistory] = useState<ChangeRow[]>([]);
 
-  async function run(fn: string, args: Record<string, unknown>, question: string) {
-    if (!window.confirm(question)) return;
+  useEffect(() => {
+    if (!isStaff) return;
+    let stale = false;
+    supabase
+      .from("booking_changes")
+      .select("id, action, reason, details, changed_at, by:profiles!booking_changes_changed_by_fkey(email, display_name)")
+      .eq("booking_id", slot.id)
+      .order("changed_at")
+      .then(({ data }) => {
+        if (!stale && data) setHistory(data as unknown as ChangeRow[]);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [isStaff, supabase, slot.id]);
+
+  async function cancel() {
+    if (needsReason && !reason.trim()) return setError("Give a reason so the person (and other staff) know why.");
     setBusy(true);
     setError(null);
-    const { error } = await supabase.rpc(fn, args);
+    const r = reason.trim() || null;
+    const { error } =
+      confirming === "series"
+        ? await supabase.rpc("cancel_series", { p_series_id: slot.series_id, p_from: slot.starts_at, p_reason: r })
+        : await supabase.rpc("cancel_booking", { p_id: slot.id, p_reason: r });
     setBusy(false);
     if (error) return setError(error.message);
     onChanged();
@@ -331,6 +443,7 @@ function Details({ selection, profile, supabase, onClose, onChanged }: Props & {
 
   const day = dayOf(new Date(slot.starts_at));
   const heading = slot.is_mine && slot.kind === "reservation" ? "Your booking" : slot.title || "Booked";
+  const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" });
 
   return (
     <>
@@ -345,47 +458,78 @@ function Details({ selection, profile, supabase, onClose, onChanged }: Props & {
           <dt className="text-zinc-500">Booked by</dt>
           <dd>{personLabel(slot.booked_by) ?? "—"}</dd>
           <dt className="text-zinc-500">Made</dt>
-          <dd>{slot.created_at ? new Date(slot.created_at).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" }) : "—"}</dd>
+          <dd>{slot.created_at ? when(slot.created_at) : "—"}</dd>
           {slot.series_id && (
             <>
               <dt className="text-zinc-500">Series</dt>
               <dd>Repeats (part of a series)</dd>
             </>
           )}
+          {history.map((h) => (
+            <div key={h.id} className="contents">
+              <dt className="text-zinc-500">{h.action === "override" ? "Override" : h.action === "cancel" ? "Cancelled" : "Moved"}</dt>
+              <dd>
+                {h.by ? h.by.display_name || h.by.email : "?"}, {when(h.changed_at)}
+                {h.reason && <span className="block text-zinc-600">“{h.reason}”</span>}
+                {h.action === "override" && h.details?.length ? (
+                  <span className="block text-xs text-amber-900">{h.details.join("; ")}</span>
+                ) : null}
+              </dd>
+            </div>
+          ))}
         </dl>
+      )}
+
+      {confirming && (
+        <div className="mt-4 rounded-2xl bg-white/70 p-3 ring-1 ring-zinc-200">
+          <p className="text-sm font-semibold">
+            {confirming === "series" ? `Cancel ${slot.title ?? "this series"} on this date and every later date?` : slot.series_id ? "Cancel just this date?" : "Cancel this booking?"}
+          </p>
+          {(needsReason || isStaff) && (
+            <label className="mt-2 block">
+              <span className={label}>Reason{needsReason ? "" : " (optional)"}</span>
+              <textarea
+                className={field}
+                rows={2}
+                maxLength={500}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={needsReason ? "e.g. Room needed for an exam" : ""}
+                autoFocus
+              />
+              {needsReason && slot.booked_for && <span className="mt-1 block text-xs text-zinc-500">They’ll see this reason in My bookings.</span>}
+            </label>
+          )}
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <button className={btn} onClick={() => setConfirming(null)} disabled={busy}>
+              Keep it
+            </button>
+            <button className={btnDanger} onClick={cancel} disabled={busy || (needsReason && !reason.trim())}>
+              {busy ? "Cancelling…" : "Yes, cancel"}
+            </button>
+          </div>
+        </div>
       )}
 
       <ErrorText error={error} />
 
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
-        {isStaff && slot.series_id && !ended && (
-          <button
-            className={btnDanger}
-            disabled={busy}
-            onClick={() =>
-              run(
-                "cancel_series",
-                { p_series_id: slot.series_id, p_from: slot.starts_at },
-                `Cancel ${slot.title ?? "this series"} on this date and every later date?`,
-              )
-            }
-          >
-            Cancel this and later dates
+      {!confirming && (
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          {isStaff && slot.series_id && !ended && (
+            <button className={btnDanger} disabled={busy} onClick={() => setConfirming("series")}>
+              Cancel this and later dates
+            </button>
+          )}
+          {canCancel && (
+            <button className={btnDanger} disabled={busy} onClick={() => setConfirming("one")}>
+              {slot.series_id ? "Cancel this date" : "Cancel booking"}
+            </button>
+          )}
+          <button className={btn} onClick={onClose}>
+            Close
           </button>
-        )}
-        {canCancel && (
-          <button
-            className={btnDanger}
-            disabled={busy}
-            onClick={() => run("cancel_booking", { p_id: slot.id }, slot.series_id ? "Cancel just this date?" : "Cancel this booking?")}
-          >
-            {busy ? "Cancelling…" : slot.series_id ? "Cancel this date" : "Cancel booking"}
-          </button>
-        )}
-        <button className={btn} onClick={onClose}>
-          Close
-        </button>
-      </div>
+        </div>
+      )}
     </>
   );
 }
@@ -397,13 +541,24 @@ function personLabel(p: Person | null | undefined) {
 
 // ---------------------------------------------------------------------------
 
-function Walkin({ selection, supabase, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "walkin" }> }) {
+function Walkin({ selection, supabase, nowMs, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "walkin" }> }) {
   const { space } = selection;
   const [minutes, setMinutes] = useState(60);
   const [person, setPerson] = useState<Person | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [override, setOverride] = useState(false);
+  const [overrideNote, setOverrideNote] = useState("");
+  // Approximate times for the check; the database computes the exact walk-in end.
+  const startMs = Math.floor(nowMs / 60_000) * 60_000;
+  const broken = usePolicyCheck(
+    supabase,
+    person?.id ?? null,
+    space.id,
+    new Date(startMs).toISOString(),
+    new Date(startMs + minutes * 60_000).toISOString(),
+  );
 
   async function submit() {
     setBusy(true);
@@ -413,6 +568,8 @@ function Walkin({ selection, supabase, onClose, onChanged }: Props & { selection
       p_booked_for: person?.id ?? null,
       p_minutes: minutes,
       p_note: person ? null : note || null,
+      p_override: broken.length > 0 && override,
+      p_override_note: broken.length > 0 && override ? overrideNote || null : null,
     });
     setBusy(false);
     if (error) return setError(error.message);
@@ -441,13 +598,16 @@ function Walkin({ selection, supabase, onClose, onChanged }: Props & { selection
           </label>
         )}
       </div>
+      <div className="mt-3">
+        <OverrideBox broken={broken} confirmed={override} setConfirmed={setOverride} note={overrideNote} setNote={setOverrideNote} />
+      </div>
       <ErrorText error={error} />
       <div className="mt-5 flex justify-end gap-2">
         <button className={btn} onClick={onClose}>
           Cancel
         </button>
-        <button className={btnPrimary} disabled={busy} onClick={submit} autoFocus>
-          {busy ? "Logging…" : "Log walk-in"}
+        <button className={btnPrimary} disabled={busy || (broken.length > 0 && !override)} onClick={submit} autoFocus>
+          {busy ? "Logging…" : broken.length ? "Log walk-in anyway" : "Log walk-in"}
         </button>
       </div>
     </>

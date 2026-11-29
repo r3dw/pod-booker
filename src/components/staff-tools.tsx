@@ -27,6 +27,7 @@ const TABS = [
   { id: "classes", label: "Classes & sessions" },
   { id: "import", label: "Import from Registrar" },
   { id: "people", label: "People and roles" },
+  { id: "history", label: "History" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -63,6 +64,7 @@ export default function StaffTools({ me, spaces, initialTab }: { me: Profile; sp
         {tab === "classes" && <SeriesList spaces={spaces} />}
         {tab === "import" && <ImportTab spaces={spaces} />}
         {tab === "people" && <People me={me} />}
+        {tab === "history" && <History spaces={spaces} />}
       </div>
     </div>
   );
@@ -333,6 +335,123 @@ function SeriesList({ spaces }: { spaces: Space[] }) {
                 <Link className={btn} href={`/?day=${nextDay}`}>
                   View
                 </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// History: cancellations and overrides (booking_changes, staff-only)
+
+type PersonRef = { email: string; display_name: string | null } | null;
+type ChangeRow = {
+  id: number;
+  action: "cancel" | "override" | "move";
+  reason: string | null;
+  details: string[] | null;
+  changed_at: string;
+  by: PersonRef;
+  booking: { space_id: number; starts_at: string; ends_at: string; kind: Kind; title: string | null; for: PersonRef } | null;
+};
+const HISTORY_DAYS = 30;
+const who = (p: PersonRef) => (p ? p.display_name || p.email : null);
+
+function History({ spaces }: { spaces: Space[] }) {
+  const { supabase, ready } = useSupabase();
+  const [rows, setRows] = useState<ChangeRow[] | null>(null);
+  const [filter, setFilter] = useState<"all" | "cancel" | "override">("all");
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
+    const { data, error } = await supabase
+      .from("booking_changes")
+      .select(
+        "id, action, reason, details, changed_at," +
+          " by:profiles!booking_changes_changed_by_fkey(email, display_name)," +
+          " booking:bookings(space_id, starts_at, ends_at, kind, title, for:profiles!bookings_booked_for_fkey(email, display_name))",
+      )
+      .gte("changed_at", since)
+      .order("changed_at", { ascending: false })
+      .limit(200);
+    if (error) return setError(error.message);
+    setRows(data as unknown as ChangeRow[]);
+    setError(null);
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!ready) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching external data
+    load();
+  }, [ready, load]);
+
+  const shown = rows?.filter((r) => filter === "all" || r.action === filter) ?? [];
+  return (
+    <section>
+      <p className={help}>
+        Cancellations and staff overrides from the last {HISTORY_DAYS} days: who did it, when, and why. Only staff can see
+        this.
+      </p>
+      <div className="mb-3 flex gap-1 text-sm">
+        {(["all", "cancel", "override"] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            aria-pressed={filter === f}
+            className={`rounded-md px-2.5 py-1 font-medium ${filter === f ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
+          >
+            {f === "all" ? "All" : f === "cancel" ? "Cancellations" : "Overrides"}
+          </button>
+        ))}
+      </div>
+      {error && <p className="mb-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {rows === null ? (
+        <p className="text-sm text-zinc-500">Loading…</p>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-zinc-500">Nothing in the last {HISTORY_DAYS} days.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {shown.map((r) => {
+            const b = r.booking;
+            const space = b ? (spaces.find((s) => s.id === b.space_id)?.name ?? "?") : "?";
+            const what = b
+              ? b.kind === "class" || b.kind === "recurring"
+                ? (b.title ?? "Class")
+                : `${who(b.for) ?? (b.kind === "walkin" ? "Walk-in" : "Booking")}${b.kind === "walkin" ? " (walk-in)" : ""}`
+              : "Deleted booking";
+            return (
+              <li key={r.id} className="py-3 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <div>
+                    <span
+                      className={`mr-2 rounded px-1.5 py-0.5 text-xs font-semibold ${r.action === "cancel" ? "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200"}`}
+                    >
+                      {r.action === "cancel" ? "Cancelled" : r.action === "override" ? "Override" : "Moved"}
+                    </span>
+                    <span className="font-medium">{what}</span>
+                    {b && (
+                      <span className="text-zinc-500">
+                        {" "}· {space} · {formatDay(dayOf(new Date(b.starts_at)))} · {formatRange(b.starts_at, b.ends_at)}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs text-zinc-500">
+                    {who(r.by) ?? "?"} ·{" "}
+                    {new Date(r.changed_at).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" })}
+                  </span>
+                </div>
+                {r.reason && <p className="mt-1 text-zinc-700 dark:text-zinc-300">“{r.reason}”</p>}
+                {r.action === "override" && r.details && r.details.length > 0 && (
+                  <ul className="mt-1 list-inside list-disc text-xs text-amber-900 dark:text-amber-200">
+                    {r.details.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                )}
               </li>
             );
           })}
