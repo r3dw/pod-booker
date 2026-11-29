@@ -5,6 +5,14 @@ Course project for *Design, Build, Ship* (MPCS 51238, Autumn 2026). Focus: **Sys
 
 **Live site:** https://pod-booker.vercel.app (UChicago accounts only)
 
+<p>
+  <img src="docs/v2-phone.png" alt="Pod Booker on a phone: Pod 215's day on a frosted glass card, free time in green with Book buttons, and availability rings for the four pods at the bottom" width="260">
+  &nbsp;
+  <img src="docs/v2-desktop.png" alt="Pod Booker on a desktop: all six spaces side by side, each with its name, availability ring and status, over a shared time grid" width="560">
+</p>
+
+*Sample data from the dev preview (`/dev/preview`). Left: a student's phone. Right: the staff view on the desk computer.*
+
 ## The problem
 
 The Language Center has six rooms that it can book at its discretion. We need to 
@@ -13,12 +21,14 @@ must ask someone at the front desk for help to determine what is available. Inst
 
 Pod Booker puts one live calendar in front of everyone.
 
-## What it does (v1)
+## What it does
 
 | | Students | Instructors | Staff |
 |---|---|---|---|
 | Sign in with an emailed code, `@uchicago.edu` only | ✓ | ✓ | ✓ |
-| Live day calendar of all six spaces | ✓ | ✓ | ✓ |
+| Live day calendar (students see the 4 pods, instructors also Room 208, staff all six) | ✓ | ✓ | ✓ |
+| "Free now" availability ring for every space they can book | ✓ | ✓ | ✓ |
+| Book in two taps: tap a time, then Book | ✓ | ✓ | ✓ |
 | See class/session names and booked/free | ✓ | ✓ | ✓ |
 | See **who** booked and who made the booking | | | ✓ |
 | Book the pods | ✓ | ✓ | ✓ |
@@ -36,6 +46,35 @@ nothing in the past. Students and instructors book in half-hour steps, up to 7 d
 and imported classes can use quarter hours. Students: at most 2 hours per booking and one upcoming
 booking at a time. Instructors: at most 3 hours per booking and three upcoming bookings. The spaces are closed on University holidays, Thanksgiving week and between
 quarters; during finals week only staff and classes can book; reading days show a banner.
+
+## The interface (v2)
+
+Redesigned for v2 after four rounds of design exploration (50 static mockups in `design/`; the chosen
+one is `design/explore4/05-glass-sand-editorial.html`). It echoes the Language Center itself: the
+reeded sliding-glass doors on the pods, the building's curves, and the CLC colors.
+
+- **Phone (most use):** one space at a time on a frosted, reeded-glass card; swipe sideways or tap a
+  ring in the floating switcher to change space. The day fits the screen without scrolling: the past
+  folds into one "Earlier" row, the rest of the day is drawn to scale, and in the afternoon the
+  morning comes back in miniature (the upcoming part never gets more than 90 px per hour, so the last
+  half hour doesn't fill the screen).
+- **Desktop / desk computer:** every space side by side over one time grid, each with its name,
+  ring and status; click any free half hour.
+- **Availability ring:** green = free, red = in use, in every theme, and never color alone: free is a
+  solid ring with a check, in use is dashed with a clock, and the words and time are always there.
+  The arc shows how long that lasts (full ring = 3 hours or more); a star marks a space where you
+  have a booking.
+- **Booking:** tap a time inside a free stretch and the sheet opens with that half hour and 1 hour
+  preselected; tap **Book**. Start and length can be changed (30 min–2 h for students, capped by the
+  next booking and closing). If you're already at your limit (students 1 upcoming booking,
+  instructors 3), the sheet says so before you try and links to My bookings.
+- **Short screens** (phones in landscape, foldables, small windows): compact header and switcher;
+  if the day still can't fit at a tappable size, the timeline scrolls inside the card.
+- **Branding:** the official CLC logo, used unmodified on a solid light surface, and the CLC palette
+  (Maroon `#800000`, Signature Grey `#58595B`, Lake `#007396`, Goldenrod `#EAAA00`) with warm sand,
+  sage and maple from the building's interior. System fonts only (a serif for headings).
+- **Dev preview:** `/dev/preview?now=11:10&role=student` (or `instructor`, `staff`) renders the
+  calendar with sample data at any time of day, without signing in. It returns 404 in production.
 
 ## Architecture
 
@@ -130,13 +169,17 @@ migrations and tests.
 ## Repository layout
 
 ```
-src/app/              pages: calendar (/), staff tools (/staff), sign-in
-src/components/       day view, booking dialogs, My bookings, staff tools
-src/lib/              Supabase clients (server + browser), Chicago-time helpers, types
+src/app/              pages: calendar (/), staff tools (/staff), sign-in, dev preview (/dev/preview)
+src/components/       day view + its stylesheet, availability ring, booking sheet, My bookings, staff tools
+src/lib/              day model (blocks, status, timeline layout), Supabase clients, Chicago-time helpers, types
+public/brand/         CLC logo files (official, unmodified)
 src/proxy.ts          Clerk middleware (Next 16 calls middleware "proxy")
 supabase/migrations/  schema, RLS, functions, data changes (applied in order)
 supabase/tests/       SQL test suite
 scripts/db.sh         apply migrations / run tests / one-off SQL without printing the DB URL
+design/               v2 design explorations: rounds 1–4, briefs, contact sheets
+                      (view with `node design/serve.mjs` → http://127.0.0.1:4321/design/explore4/)
+docs/                 README screenshots
 PLAN.md               v2 plan (Dec 1)
 PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
 ```
@@ -151,6 +194,8 @@ PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
 - **Additions:** "My bookings" (upcoming, past and cancelled), cancel "this and later dates" for series;
   closed, finals-week and reading days from the academic calendar; students and instructors see only
   the spaces they can book; room photos (tap a space's name).
+- **v2:** the redesigned interface above; instructor limits (3 hours, 3 upcoming bookings), added
+  after a security review found instructors had no limits.
 
 ## Known limitations
 
@@ -161,7 +206,11 @@ PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
 - Supabase free projects pause after a week without activity.
 - Pods 206, 207 and 215 show the Pod 216 photo (captioned) until each has its own.
 
-## v2 (Dec 1)
+## v2 (Dec 1) and next
 
-Move/cancel with a reason and notification; instructor priority; staff-only warnings log; blocking; visual update;
-usage tracking if time allows. See `PLAN.md`; the v1 plan is in `PLAN-v1.md`.
+**Done for v2:** the visual revamp (phone-first carousel, availability rings, two-tap booking,
+short-screen support, CLC branding) and instructor booking limits.
+
+**Still planned** (see `PLAN.md`): record who cancelled a booking and why; move/cancel with a reason
+and a notification; instructor priority; a staff-only warnings log and blocking; a Staff tools tab for
+next year's closed days; usage tracking. The v1 plan is in `PLAN-v1.md`.
