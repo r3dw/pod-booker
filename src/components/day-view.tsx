@@ -633,7 +633,7 @@ export default function DayView({
                 {info.map((it) => (
                   <div key={it.space.id} className={`dhead${flash === it.space.id ? " flash" : ""}`}>
                     <div className="kk">
-                      <span>{it.space.kind === "pod" ? "Pod" : "Room"} · {it.space.capacity}</span>
+                      <span>{it.space.capacity} seats</span>
                       <span>{bookableText(it.space).replace("Instructors and staff", "Instr. + staff").replace("Anyone can book", "Everyone")}</span>
                     </div>
                     <div className="row">

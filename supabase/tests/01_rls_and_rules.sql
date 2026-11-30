@@ -112,7 +112,7 @@ select tests.ok((select role = 'student' from public.ensure_profile()), 'ensure_
 
 select tests.login('t_sa');
 select tests.ok(public.create_booking(3::smallint, tests.at(10), tests.at(11)) is not null,
-                'student books Pod 1 for 1 h');
+                'student books Pod 206 for 1 h');
 select tests.fails($$select public.create_booking(4::smallint, tests.at(13), tests.at(14))$$,
                    'already have an upcoming', 'student limited to 1 upcoming booking');
 select tests.fails($$insert into public.bookings (space_id, starts_at, ends_at, kind, booked_by)
@@ -123,9 +123,9 @@ select tests.fails($$update public.bookings set ends_at = ends_at + interval '3 
 
 select tests.login('t_sb');
 select tests.fails($$select public.create_booking(2::smallint, tests.at(10), tests.at(11))$$,
-                   'can''t be booked', 'student cannot book staff-only Room B via RPC');
+                   'can''t be booked', 'student cannot book staff-only Room 213 via RPC');
 select tests.fails($$select public.create_booking(1::smallint, tests.at(10), tests.at(11))$$,
-                   'can''t be booked', 'student cannot book instructor room A via RPC');
+                   'can''t be booked', 'student cannot book instructor Room 208 via RPC');
 select tests.fails($$select public.create_booking(4::smallint, tests.at(9), tests.at(12))$$,
                    '2 hours', 'student max 2 h');
 select tests.fails($$select public.create_booking(4::smallint, tests.at(10, 15), tests.at(11, 15))$$,
@@ -192,9 +192,9 @@ select tests.ok(public.create_booking(3::smallint, tests.at(10), tests.at(12)) i
 
 select tests.login('t_inst');
 select tests.ok(public.create_booking(1::smallint, tests.at(9), tests.at(11, 30)) is not null,
-                'instructor books Room A for 2.5 h');
+                'instructor books Room 208 for 2.5 h');
 select tests.fails($$select public.create_booking(2::smallint, tests.at(13), tests.at(14))$$,
-                   'can''t be booked', 'instructor cannot book staff-only Room B');
+                   'can''t be booked', 'instructor cannot book staff-only Room 213');
 
 ------------------------------------------------------------------------------
 -- Staff
@@ -210,7 +210,7 @@ select tests.ok((select booked_for = 't_sb' and booked_by = 't_staff' from publi
 select tests.fails($$select public.create_booking(3::smallint, tests.at(11), tests.at(12))$$,
                    'just taken', 'staff cannot double-book either');
 select tests.ok(public.create_booking(2::smallint, tests.at(13), tests.at(16)) is not null,
-                'staff book Room B for 3 h');
+                'staff book Room 213 for 3 h');
 
 -- Series: conflict reported, nothing inserted; then skip conflicts.
 select tests.fails(format($$select public.create_series(1::smallint, 'class', 'MPCS 51238', %L, %L, '{%s}', '10:00', '11:00')$$,
@@ -265,7 +265,7 @@ begin
   end if;
 end $$;
 
--- Instructor limits: 3 h per booking, 3 upcoming (t_inst already has Room A on tests.day()).
+-- Instructor limits: 3 h per booking, 3 upcoming (t_inst already has Room 208 on tests.day()).
 select tests.login('t_inst');
 select tests.fails($$select public.create_booking(4::smallint, tests.at(9, 0, tests.nth_day(2)), tests.at(12, 30, tests.nth_day(2)))$$,
                    'Instructors can book up to 3 hours', 'instructor max 3 h');

@@ -161,7 +161,7 @@ taken by hand.
   button to the next open day)*.
 - ~~Photos of Pods 206, 207 and 215~~ *(done Nov 29: each pod has its own photo)*.
 - Free-tier usage limits and alerts on Supabase, Vercel and Clerk.
-- Rename the placeholder labels in the test file ("Room A", "Pod 1") to the real room names.
+- ~~Rename the placeholder labels in the test file~~ *(done Nov 29; spaces stay "Pod 2xx" / "Room 2xx")*.
 - Check that the Supabase project hasn't paused (free projects pause after a week without
   activity), especially after Thanksgiving week.
 - Rename the Supabase project to `pod-booker` (dashboard only).
