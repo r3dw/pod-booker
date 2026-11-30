@@ -79,6 +79,9 @@ reeded sliding-glass doors on the pods, the building's curves, and the CLC color
 - **Branding:** the official CLC logo, used unmodified on a solid light surface, and the CLC palette
   (Maroon `#800000`, Signature Grey `#58595B`, Lake `#007396`, Goldenrod `#EAAA00`) with warm sand,
   sage and maple from the building's interior. System fonts only (a serif for headings).
+- **Staff tools** use the same look (chosen from five mockups in `design/explore5/`): the calendar's
+  header with a link back, a floating glass tab bar with counts (classes ahead, people, overrides this
+  week), and one reeded-glass panel per tool.
 - **Dev preview:** `/dev/preview?now=11:10&role=student` (or `instructor`, `staff`) renders the
   calendar with sample data at any time of day, without signing in. It returns 404 in production.
 
@@ -191,7 +194,7 @@ src/proxy.ts          Clerk middleware (Next 16 calls middleware "proxy")
 supabase/migrations/  schema, RLS, functions, data changes (applied in order)
 supabase/tests/       SQL test suite
 scripts/db.sh         apply migrations / run tests / one-off SQL without printing the DB URL
-design/               v2 design explorations: rounds 1–4, briefs, contact sheets
+design/               v2 design explorations: calendar rounds 1–4, staff tools (explore5), briefs, contact sheets
                       (view with `node design/serve.mjs` → http://127.0.0.1:4321/design/explore4/)
 docs/                 README screenshots, door cards (room-cards/), fair demo (DEMO.md),
                       write-ups (WRITEUP-v1.md, WRITEUP-v2.md)
@@ -225,9 +228,9 @@ PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
 **Done for v2:** the visual revamp (phone-first carousel, availability rings, two-tap booking,
 short-screen support, CLC branding); instructor booking limits; who cancelled and why, with a
 staff-only history; staff overrides that are never blind; walk-ins that count toward limits, are for
-today only and end on a half hour.
+today only and end on a half hour; door QR codes; a branded sign-in page; the person's role in the
+header; each pod's own photo; staff tools in the same glass look.
 
-**Next** (see `PLAN.md`): show the person's role; room QR codes on the doors; a branded sign-in page;
-staff move a booking with a reason and notify the person; instructor priority; a staff-only warnings
-log and blocking; a Staff tools tab for next year's closed days; staff tools in the v2 look; usage
-tracking. The v1 plan is in `PLAN-v1.md`.
+**Next** (see `PLAN.md`): staff move a booking with a reason and notify the person; instructor
+priority; a staff-only warnings log and blocking; account hygiene; a Staff tools tab for next year's
+closed days; usage tracking. The v1 plan is in `PLAN-v1.md`.

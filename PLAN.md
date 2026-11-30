@@ -11,8 +11,9 @@ Items are listed in priority order (the visual revamp's place can move). Each da
 
 **Status (Nov 29):** done and live: item 1 (who cancelled and why), item 2b (staff overrides,
 including walk-in rules), item 3 (visual revamp) and the after-5 PM notice from item 9.
-Planned before the fair: item 11 (role shown, room QR codes, branded sign-in) and the demo script.
-Still open, likely after the fair: items 2, 4, 5, 6, 7, 8, the rest of 9, and staff tools styling.
+Also done (Nov 29): item 11 (role shown, room QR codes, branded sign-in, staff tools in the v2 look),
+pod photos, the past-time notice, and the demo script (`docs/DEMO.md`).
+Still open, likely after the fair: items 2, 4, 5, 6, 7, 8 and the rest of 9.
 
 ---
 
@@ -150,9 +151,8 @@ taken by hand.
 
 ## 9. Smaller items
 
-- **Branded sign-in page** *(v2 if time)*: the sign-in page is Clerk's plain box on white. Give it
-  the v2 look (sand background, CLC logo on a solid light surface, serif "Pod Booker"), a short
-  line about what the app is for, and a note that only `@uchicago.edu` accounts can sign in.
+- ~~**Branded sign-in page**~~ *(done Nov 29: sand background, CLC logo, serif "Pod Booker", a short
+  description, and a note that only `@uchicago.edu` accounts can sign in)*.
 
 - ~~**Tapping a past time does nothing.**~~ *(done Nov 29: "That time has passed. Pick a later
   time." on phone and desktop)*. Show a short notice instead (for example "That time has
@@ -166,15 +166,16 @@ taken by hand.
   activity), especially after Thanksgiving week.
 - Rename the Supabase project to `pod-booker` (dashboard only).
 
-## 11. Added Nov 29 (from staff testing)
+## 11. Added Nov 29 (from staff testing) *(all done Nov 29)*
 
 - **Show the person's role** (student / instructor) in the header or account menu; today only staff
   get a visible cue (the Staff tools link).
 - **Room QR codes on the doors:** each code opens the calendar on that room (after sign-in). If the
   person can't book that room, show a message and links to the rooms they can book.
 - **Branded sign-in page** (see item 9).
-- **Staff tools in the v2 look** (sand background, glass panels, serif headings); they still use the
-  v1 styling. *(After the fair.)*
+- **Staff tools in the v2 look:** done. Five mockups in `design/explore5/`; "Glass Tabs" (01) was
+  chosen: the calendar's header, a floating glass tab bar with a sliding highlight and counts, and
+  one reeded-glass panel per tool.
 
 ## 10. For the fair (Dec 1)
 
