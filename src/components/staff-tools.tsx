@@ -7,6 +7,7 @@ import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImportTab } from "@/components/import-tab";
+import { moveText } from "@/components/booking-panel";
 import { useSupabase } from "@/lib/supabase-browser";
 import {
   CLOSE,
@@ -481,7 +482,7 @@ type ChangeRow = {
   id: number;
   action: "cancel" | "override" | "move";
   reason: string | null;
-  details: string[] | null;
+  details: string[] | { from: { space: string; starts_at: string; ends_at: string }; to: { space: string; starts_at: string; ends_at: string } } | null;
   changed_at: string;
   by: PersonRef;
   booking: { space_id: number; starts_at: string; ends_at: string; kind: Kind; title: string | null; for: PersonRef } | null;
@@ -492,7 +493,7 @@ const who = (p: PersonRef) => (p ? p.display_name || p.email : null);
 function History({ spaces }: { spaces: Space[] }) {
   const { supabase, ready } = useSupabase();
   const [rows, setRows] = useState<ChangeRow[] | null>(null);
-  const [filter, setFilter] = useState<"all" | "cancel" | "override">("all");
+  const [filter, setFilter] = useState<"all" | "cancel" | "override" | "move">("all");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -518,7 +519,7 @@ function History({ spaces }: { spaces: Space[] }) {
     load();
   }, [ready, load]);
 
-  const count = (f: "all" | "cancel" | "override") => rows?.filter((r) => f === "all" || r.action === f).length ?? 0;
+  const count = (f: "all" | "cancel" | "override" | "move") => rows?.filter((r) => f === "all" || r.action === f).length ?? 0;
   const shown = rows?.filter((r) => filter === "all" || r.action === filter) ?? [];
   return (
     <>
@@ -526,16 +527,16 @@ function History({ spaces }: { spaces: Space[] }) {
         title="History"
         right={
           <div className="seg" role="radiogroup" aria-label="Show">
-            {(["all", "cancel", "override"] as const).map((f) => (
+            {(["all", "cancel", "move", "override"] as const).map((f) => (
               <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
-                {f === "all" ? "All" : f === "cancel" ? "Cancellations" : "Overrides"}
+                {f === "all" ? "All" : f === "cancel" ? "Cancellations" : f === "move" ? "Moves" : "Overrides"}
                 <span className="n">{count(f)}</span>
               </button>
             ))}
           </div>
         }
       >
-        Cancellations and staff overrides from the last {HISTORY_DAYS} days: who did it, when, why, and which rules were set aside.
+        Cancellations, moves and staff overrides from the last {HISTORY_DAYS} days: who did it, when, why, and which rules were set aside.
       </ToolHead>
       {error && <Alert kind="err">{error}</Alert>}
       {rows === null ? (
@@ -556,7 +557,7 @@ function History({ spaces }: { spaces: Space[] }) {
               return (
                 <li key={r.id} className="hrow">
                   <div>
-                    <span className={`badge-x ${r.action === "cancel" ? "cancel" : "override"}`}>
+                    <span className={`badge-x ${r.action === "cancel" ? "cancel" : r.action === "move" ? "new" : "override"}`}>
                       {r.action === "cancel" ? "Cancelled" : r.action === "override" ? "Override" : "Moved"}
                     </span>
                     <div className="hwhat">
@@ -570,7 +571,8 @@ function History({ spaces }: { spaces: Space[] }) {
                   </div>
                   <div>
                     {r.reason ? <p className="reason">“{r.reason}”</p> : <p className="reason none">No reason given</p>}
-                    {r.action === "override" && r.details && r.details.length > 0 && (
+                    {r.action === "move" && r.details && !Array.isArray(r.details) && <p className="hwhen" style={{ marginTop: 6 }}>{moveText(r.details)}</p>}
+                    {r.action === "override" && Array.isArray(r.details) && r.details.length > 0 && (
                       <ul className="rules">
                         <span className="kk">Rule set aside</span>
                         {r.details.map((d) => (

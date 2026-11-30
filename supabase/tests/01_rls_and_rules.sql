@@ -386,6 +386,33 @@ select tests.ok((select read_at is not null from public.notifications), 'the not
 select tests.login('t_sb');
 select tests.ok((select count(*) = 0 from public.notifications where user_id = 't_sa'), 'students cannot see other people''s notices');
 select tests.ok(public.mark_notifications_read() = 0, 'marking read never touches other people''s notices');
+
+-- Staff move a booking (phase B). t_sb's booking was made by staff: Pod 207, 1–2 PM on tests.day().
+-- (Moves below pass the override where an open-hours walk-in for t_sb could also count.)
+select tests.fails(format($$select public.staff_move_booking(%L, 4::smallint, tests.at(15), tests.at(16), 'Room needed')$$, :'onbehalf_id'),
+                   'Only staff', 'students cannot move bookings');
+select tests.login('t_staff');
+select tests.fails(format($$select public.staff_move_booking(%L, 4::smallint, tests.at(15), tests.at(16), null)$$, :'onbehalf_id'),
+                   'reason', 'moving a booking needs a reason');
+select tests.fails(format($$select public.staff_move_booking(%L, 2::smallint, tests.at(16), tests.at(17), 'Try Room 213')$$, :'onbehalf_id'),
+                   'booking rules', 'moving a student into a room they can''t book needs an override');
+select tests.fails(format($$select public.staff_move_booking(%L, 3::smallint, tests.at(10, 30), tests.at(11, 30), 'Try a taken slot', true)$$, :'onbehalf_id'),
+                   'taken', 'a booking can''t be moved onto a booked slot');
+select tests.ok(not exists (select 1 from unnest(public.booking_policy_check('t_sa', 3::smallint, tests.at(13), tests.at(14),
+                               (select id from public.bookings where booked_for = 't_sa' and status = 'active' and space_id = 3))) v
+                            where v ~* 'upcoming'),
+                'the booking being moved doesn''t count against the person''s own limit');
+select public.staff_move_booking(:'onbehalf_id', 4::smallint, tests.at(15), tests.at(16), 'Room needed for an exam', true);
+select tests.ok((select space_id = 4 and starts_at = tests.at(15) and ends_at = tests.at(16) and status = 'active'
+                 from public.bookings where id = :'onbehalf_id'),
+                'staff move a booking to a new time');
+select tests.ok((select details->'from'->>'space' = 'Pod 207' and details->'to'->>'space' = 'Pod 207' and reason = 'Room needed for an exam'
+                 from public.booking_changes where booking_id = :'onbehalf_id' and action = 'move'),
+                'the move is in History with the old and new time');
+select tests.login('t_sb');
+select tests.ok((select kind = 'moved' and reason = 'Room needed for an exam' and details->'from'->>'space' = 'Pod 207' and booking_id = :'onbehalf_id'
+                 from public.notifications where kind = 'moved'),
+                'the student gets a "moved" notice');
 select tests.fails($$select public.booking_policy_check('t_sb', 5::smallint, now(), now() + interval '1 hour')$$,
                    'Only staff', 'students cannot check other people''s rules');
 

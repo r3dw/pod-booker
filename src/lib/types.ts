@@ -29,6 +29,8 @@ export type Slot = {
   title: string | null;
   is_mine: boolean;
   booked_for?: Person | null;
+  /** Staff only: the profile id the booking is for (for rule checks when moving). */
+  booked_for_id?: string | null;
   booked_by?: Person | null;
   created_at?: string;
   series_id?: string | null;

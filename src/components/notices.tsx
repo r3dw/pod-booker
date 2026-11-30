@@ -11,10 +11,12 @@ import { dayOf, formatClock, formatShortDay, minutesOf } from "@/lib/time";
 export type Notice = {
   id: number;
   kind: "cancelled" | "moved" | "booked_for_you";
+  booking_id: string | null;
   space_name: string;
   starts_at: string;
   ends_at: string;
   reason: string | null;
+  details: { from?: { space: string; starts_at: string; ends_at: string } } | null;
   created_at: string;
   read_at: string | null;
 };
@@ -31,7 +33,7 @@ export function useNotices(supabase: SupabaseClient, ready: boolean, refreshKey:
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("notifications")
-      .select("id, kind, space_name, starts_at, ends_at, reason, created_at, read_at")
+      .select("id, kind, booking_id, space_name, starts_at, ends_at, reason, details, created_at, read_at")
       .order("created_at", { ascending: false })
       .limit(30);
     if (!data) return;
@@ -65,12 +67,13 @@ export function noticeHeadline(n: Notice) {
   return n.kind === "cancelled" ? "Your booking was cancelled" : n.kind === "moved" ? "Your booking was moved" : "A booking was made for you";
 }
 
-function when(n: Notice) {
-  const day = dayOf(new Date(n.starts_at));
-  const a = formatClock(Math.round(minutesOf(new Date(n.starts_at)))).replace(/ (AM|PM)$/, "");
-  const b = formatClock(Math.round(minutesOf(new Date(n.ends_at))));
+function span(startIso: string, endIso: string) {
+  const day = dayOf(new Date(startIso));
+  const a = formatClock(Math.round(minutesOf(new Date(startIso)))).replace(/ (AM|PM)$/, "");
+  const b = formatClock(Math.round(minutesOf(new Date(endIso))));
   return { day, text: `${formatShortDay(day)}, ${a}–${b}` };
 }
+const when = (n: Notice) => span(n.starts_at, n.ends_at);
 
 function ago(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -82,7 +85,23 @@ function ago(iso: string) {
 }
 
 /** The notices sheet (rendered outside .pb like the other dialogs). */
-export function NoticesSheet({ notices, onClose, onView }: { notices: Notice[]; onClose: () => void; onView: (day: string) => void }) {
+export function NoticesSheet({
+  notices,
+  onClose,
+  onView,
+  onCancelBooking,
+}: {
+  notices: Notice[];
+  onClose: () => void;
+  /** Go to the booking's day and space (for moved: the new ones). */
+  onView: (day: string, spaceName: string) => void;
+  /** "Cancel booking instead" on a moved booking; resolves to an error message or null. */
+  onCancelBooking: (bookingId: string) => Promise<string | null>;
+}) {
+  const [confirm, setConfirm] = useState<number | null>(null);
+  const [done, setDone] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -114,18 +133,55 @@ export function NoticesSheet({ notices, onClose, onView }: { notices: Notice[]; 
                     <span className="shrink-0 text-xs text-zinc-500">{ago(n.created_at)}</span>
                   </div>
                   <p className="mt-0.5 text-sm text-zinc-700">
+                    {n.kind === "moved" ? "Now: " : ""}
                     {n.space_name} · {w.text} · by staff
                   </p>
+                  {n.kind === "moved" && n.details?.from && (
+                    <p className="text-sm text-zinc-500">
+                      Was: {n.details.from.space} · {span(n.details.from.starts_at, n.details.from.ends_at).text}
+                    </p>
+                  )}
                   {n.reason && <p className="mt-1 font-serif text-[15px] italic text-zinc-800">“{n.reason}”</p>}
-                  <button
-                    className="mt-2 text-sm font-semibold text-[#800000] hover:underline"
-                    onClick={() => {
-                      onView(w.day);
-                      onClose();
-                    }}
-                  >
-                    View that day →
-                  </button>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <button
+                      className="text-sm font-semibold text-[#800000] hover:underline"
+                      onClick={() => {
+                        onView(w.day, n.space_name);
+                        onClose();
+                      }}
+                    >
+                      {n.kind === "moved" ? "See the new time →" : "View that day →"}
+                    </button>
+                    {/* Moved: the new time stands unless the person cancels (the move happens right away). */}
+                    {n.kind === "moved" && n.booking_id && new Date(n.ends_at).getTime() > openedAt && !done[n.id] && (
+                      confirm === n.id ? (
+                        <span className="flex items-center gap-2 text-sm">
+                          Cancel this booking?
+                          <button
+                            className="font-semibold text-red-700 hover:underline"
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              const err = await onCancelBooking(n.booking_id!);
+                              setBusy(false);
+                              setConfirm(null);
+                              setDone((d) => ({ ...d, [n.id]: err ?? "Booking cancelled." }));
+                            }}
+                          >
+                            {busy ? "Cancelling…" : "Yes, cancel"}
+                          </button>
+                          <button className="text-zinc-600 hover:underline" onClick={() => setConfirm(null)}>
+                            Keep it
+                          </button>
+                        </span>
+                      ) : (
+                        <button className="text-sm font-semibold text-zinc-700 hover:underline" onClick={() => setConfirm(n.id)}>
+                          Cancel booking instead
+                        </button>
+                      )
+                    )}
+                    {done[n.id] && <span className="text-sm text-zinc-600">{done[n.id]}</span>}
+                  </div>
                 </li>
               );
             })}

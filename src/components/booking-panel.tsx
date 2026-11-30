@@ -130,7 +130,14 @@ function ErrorText({ error }: { error: string | null }) {
 // first (booking_policy_check) and require an explicit "Book anyway". The database refuses
 // without the override and logs it when given.
 
-function usePolicyCheck(supabase: SupabaseClient, forId: string | null, spaceId: number, startIso: string | null, endIso: string | null) {
+function usePolicyCheck(
+  supabase: SupabaseClient,
+  forId: string | null,
+  spaceId: number,
+  startIso: string | null,
+  endIso: string | null,
+  excludeId: string | null = null,
+) {
   const [broken, setBroken] = useState<string[]>([]);
   useEffect(() => {
     let stale = false;
@@ -141,14 +148,14 @@ function usePolicyCheck(supabase: SupabaseClient, forId: string | null, spaceId:
       };
     }
     supabase
-      .rpc("booking_policy_check", { p_for: forId, p_space_id: spaceId, p_starts_at: startIso, p_ends_at: endIso })
+      .rpc("booking_policy_check", { p_for: forId, p_space_id: spaceId, p_starts_at: startIso, p_ends_at: endIso, p_exclude: excludeId })
       .then(({ data, error }) => {
         if (!stale) setBroken(error ? [] : ((data as string[] | null) ?? []));
       });
     return () => {
       stale = true;
     };
-  }, [supabase, forId, spaceId, startIso, endIso]);
+  }, [supabase, forId, spaceId, startIso, endIso, excludeId]);
   return broken;
 }
 
@@ -396,9 +403,23 @@ function NewBooking({ selection, profile, supabase, nowMs, spaces, onClose, onCh
 
 // ---------------------------------------------------------------------------
 
-type ChangeRow = { id: number; action: string; reason: string | null; details: string[] | null; changed_at: string; by: { email: string; display_name: string | null } | null };
+type MoveDetails = { from: { space: string; starts_at: string; ends_at: string }; to: { space: string; starts_at: string; ends_at: string } };
+type ChangeRow = {
+  id: number;
+  action: string;
+  reason: string | null;
+  details: string[] | MoveDetails | null;
+  changed_at: string;
+  by: { email: string; display_name: string | null } | null;
+};
 
-function Details({ selection, profile, supabase, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "existing" }> }) {
+/** "Pod 207, Mon Nov 30, 1:00–2:00 PM → Pod 216, Mon Nov 30, 3:00–4:00 PM" */
+export function moveText(d: MoveDetails) {
+  const one = (x: MoveDetails["from"]) => `${x.space}, ${formatDay(dayOf(new Date(x.starts_at))).replace(/^(\w{3})\w*/, "$1")}, ${formatRange(x.starts_at, x.ends_at)}`;
+  return `${one(d.from)} → ${one(d.to)}`;
+}
+
+function Details({ selection, profile, supabase, spaces: props_spaces, onClose, onChanged }: Props & { selection: Extract<Selection, { type: "existing" }> }) {
   const { slot, space } = selection;
   const isStaff = profile.role === "staff";
   const [busy, setBusy] = useState(false);
@@ -408,6 +429,7 @@ function Details({ selection, profile, supabase, onClose, onChanged }: Props & {
   const canCancel = isStaff || (slot.is_mine && !ended);
   // Staff give a reason when it isn't their own booking (someone else's, a class or a session).
   const [confirming, setConfirming] = useState<null | "one" | "series">(null);
+  const [moving, setMoving] = useState(false);
   const [reason, setReason] = useState("");
   const needsReason = confirming === "series" || (isStaff && !slot.is_mine);
   const [history, setHistory] = useState<ChangeRow[]>([]);
@@ -472,14 +494,17 @@ function Details({ selection, profile, supabase, onClose, onChanged }: Props & {
               <dd>
                 {h.by ? h.by.display_name || h.by.email : "?"}, {when(h.changed_at)}
                 {h.reason && <span className="block text-zinc-600">“{h.reason}”</span>}
-                {h.action === "override" && h.details?.length ? (
+                {h.action === "override" && Array.isArray(h.details) && h.details.length ? (
                   <span className="block text-xs text-amber-900">{h.details.join("; ")}</span>
                 ) : null}
+                {h.action === "move" && h.details && !Array.isArray(h.details) ? <span className="block text-xs text-zinc-600">{moveText(h.details)}</span> : null}
               </dd>
             </div>
           ))}
         </dl>
       )}
+
+      {moving && <MoveForm slot={slot} space={space} spaces={props_spaces} supabase={supabase} nowMs={nowMs} onCancel={() => setMoving(false)} onMoved={onChanged} />}
 
       {confirming && (
         <div className="mt-4 rounded-2xl bg-white/70 p-3 ring-1 ring-zinc-200">
@@ -514,11 +539,16 @@ function Details({ selection, profile, supabase, onClose, onChanged }: Props & {
 
       <ErrorText error={error} />
 
-      {!confirming && (
+      {!confirming && !moving && (
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           {isStaff && slot.series_id && !ended && (
             <button className={btnDanger} disabled={busy} onClick={() => setConfirming("series")}>
               Cancel this and later dates
+            </button>
+          )}
+          {isStaff && !ended && (
+            <button className={btn} disabled={busy} onClick={() => setMoving(true)}>
+              Move…
             </button>
           )}
           {canCancel && (
@@ -532,6 +562,132 @@ function Details({ selection, profile, supabase, onClose, onChanged }: Props & {
         </div>
       )}
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Staff: move a booking (new space and/or time), with a reason. The person's rules are
+// checked for the new slot, not counting this booking; the person gets a "moved" notice.
+
+const MOVE_TIMES: number[] = [];
+for (let m = 8 * 60 + 30; m <= 17 * 60; m += 15) MOVE_TIMES.push(m);
+
+function MoveForm({
+  slot,
+  space,
+  spaces,
+  supabase,
+  nowMs,
+  onCancel,
+  onMoved,
+}: {
+  slot: Slot;
+  space: Space;
+  spaces: Space[];
+  supabase: SupabaseClient;
+  nowMs: number;
+  onCancel: () => void;
+  onMoved: () => void;
+}) {
+  const origStart = Math.round(minutesOf(new Date(slot.starts_at)));
+  const origLen = Math.round((new Date(slot.ends_at).getTime() - new Date(slot.starts_at).getTime()) / 60000);
+  const [spaceId, setSpaceId] = useState(space.id);
+  const [day, setDay] = useState(dayOf(new Date(slot.starts_at)));
+  const [startMin, setStartMin] = useState(origStart);
+  const [len, setLen] = useState(origLen);
+  const [reason, setReason] = useState("");
+  const [override, setOverride] = useState(false);
+  const [overrideNote, setOverrideNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const endMin = Math.min(17 * 60, startMin + len);
+  const startIso = chicagoTime(day, startMin).toISOString();
+  const endIso = chicagoTime(day, endMin).toISOString();
+  const forId = slot.booked_for_id ?? null;
+  const broken = usePolicyCheck(supabase, forId, spaceId, startIso, endIso, slot.id);
+  const unchanged = spaceId === space.id && startIso === new Date(slot.starts_at).toISOString() && endIso === new Date(slot.ends_at).toISOString();
+  const past = new Date(startIso).getTime() < nowMs - 15 * 60000;
+  const lengths: number[] = [];
+  for (let m = 15; startMin + m <= 17 * 60; m += 15) lengths.push(m);
+
+  async function submit() {
+    if (!reason.trim()) return setError("Give a reason; the person sees it in their notice.");
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.rpc("staff_move_booking", {
+      p_id: slot.id,
+      p_space_id: spaceId,
+      p_starts_at: startIso,
+      p_ends_at: endIso,
+      p_reason: reason.trim(),
+      p_override: broken.length > 0 && override,
+      p_override_note: broken.length > 0 && override ? overrideNote || null : null,
+    });
+    setBusy(false);
+    if (error) return setError(error.message);
+    onMoved();
+  }
+
+  return (
+    <div className="mt-4 rounded-2xl bg-white/70 p-3 ring-1 ring-zinc-200">
+      <p className="text-sm font-semibold">Move this booking</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <label className="col-span-2 block">
+          <span className={label}>Space</span>
+          <select className={field} value={spaceId} onChange={(e) => setSpaceId(Number(e.target.value))}>
+            {spaces.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="col-span-2 block">
+          <span className={label}>Day</span>
+          <input type="date" className={field} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+        </label>
+        <label className="block">
+          <span className={label}>Starts</span>
+          <select className={field} value={startMin} onChange={(e) => setStartMin(Number(e.target.value))}>
+            {MOVE_TIMES.slice(0, -1).map((m) => (
+              <option key={m} value={m}>
+                {formatClock(m)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={label}>Length</span>
+          <select className={field} value={lengths.includes(len) ? len : (lengths.at(-1) ?? 15)} onChange={(e) => setLen(Number(e.target.value))}>
+            {lengths.map((m) => (
+              <option key={m} value={m}>
+                {formatDuration(m)} (until {formatClock(startMin + m)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="col-span-2 block">
+          <span className={label}>Reason (they’ll see it)</span>
+          <textarea className={field} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Room needed for an exam" />
+        </label>
+      </div>
+      {forId && (
+        <div className="mt-3">
+          <OverrideBox broken={broken} confirmed={override} setConfirmed={setOverride} note={overrideNote} setNote={setOverrideNote} />
+        </div>
+      )}
+      {past && <p className="mt-2 text-sm text-red-700">That time has already passed.</p>}
+      <ErrorText error={error} />
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <button className={btn} onClick={onCancel} disabled={busy}>
+          Back
+        </button>
+        <button className="pb-cta !h-11 !w-auto px-5" onClick={submit} disabled={busy || unchanged || past || !reason.trim() || (broken.length > 0 && !override)}>
+          {busy ? "Moving…" : `${broken.length ? "Move anyway" : "Move"} to ${formatClock(startMin)}`}
+        </button>
+      </div>
+    </div>
   );
 }
 

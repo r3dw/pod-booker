@@ -87,12 +87,13 @@ export default function DayView({
   const [mineOpen, setMineOpen] = useState(false);
   const [mineCount, setMineCount] = useState(0);
   // Short notice at the bottom of the screen (e.g. tapping a time that has passed).
-  const [toast, setToast] = useState<string | null>(null);
+  // Notice toasts stay longer and open the Notices sheet when tapped.
+  const [toast, setToast] = useState<{ text: string; notice?: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const showToast = useCallback((text: string) => {
-    setToast(text);
+  const showToast = useCallback((text: string, notice = false) => {
+    setToast({ text, notice });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2600);
+    toastTimer.current = setTimeout(() => setToast(null), notice ? 8000 : 2600);
   }, []);
   const onPast = useCallback(() => showToast("That time has passed. Pick a later time."), [showToast]);
   const [noticesOpen, setNoticesOpen] = useState(false);
@@ -102,7 +103,7 @@ export default function DayView({
   const [specialDays, setSpecialDays] = useState<Map<string, SpecialDay>>(new Map());
   // In-app notices (cancelled by staff). Reloads with the calendar, so live broadcasts refresh it.
   const { notices, unread, markAllRead } = useNotices(sb.supabase, sb.ready && !demo, refreshKey, (n) =>
-    showToast(`${noticeHeadline(n)}: ${n.space_name}. Tap the bell for details.`),
+    showToast(`${noticeHeadline(n)}: ${n.space_name}. Tap to see it.`, true),
   );
 
   // Re-render every 30 s so past time and the "now" line stay current.
@@ -130,6 +131,7 @@ export default function DayView({
           ...r,
           is_mine: booked_for === profile.id,
           booked_for: for_profile,
+          booked_for_id: booked_for,
           booked_by: by_profile,
         }));
       } else {
@@ -392,6 +394,21 @@ export default function DayView({
     setFlash(id);
     window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 2400);
   }, []);
+  // From a notice: go to the booking's day and space (carousel on phones, highlight on desktop).
+  const viewBooking = useCallback(
+    (d: string, spaceName?: string) => {
+      setDay(d);
+      const i = spaceName ? columns.findIndex((c) => c.name === spaceName) : -1;
+      if (i < 0) return;
+      // After the new day renders.
+      window.setTimeout(() => {
+        go(i);
+        highlight(columns[i].id);
+      }, 350);
+    },
+    [columns, go, highlight],
+  );
+
   // Open on the space from the door QR code, once the cards are laid out.
   const qrDone = useRef(false);
   useEffect(() => {
@@ -713,13 +730,38 @@ export default function DayView({
         </div>
       )}
 
-      {noticesOpen && <NoticesSheet notices={notices} onClose={() => setNoticesOpen(false)} onView={setDay} />}
-
-      {toast && (
-        <div className="pb-toast" role="status">
-          {toast}
-        </div>
+      {noticesOpen && (
+        <NoticesSheet
+          notices={notices}
+          onClose={() => setNoticesOpen(false)}
+          onView={viewBooking}
+          onCancelBooking={async (id) => {
+            const { error } = await supabase.rpc("cancel_booking", { p_id: id, p_reason: "Didn't want the new time" });
+            if (error) return error.message;
+            load(day);
+            return null;
+          }}
+        />
       )}
+
+      {toast &&
+        (toast.notice ? (
+          <button
+            className="pb-toast pb-toast-tap"
+            role="status"
+            onClick={() => {
+              setToast(null);
+              setNoticesOpen(true);
+              markAllRead();
+            }}
+          >
+            {toast.text}
+          </button>
+        ) : (
+          <div className="pb-toast" role="status">
+            {toast.text}
+          </div>
+        ))}
 
       {photoSpace && <SpacePhotoDialog space={photoSpace} onClose={() => setPhotoSpace(null)} />}
 
