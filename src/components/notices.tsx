@@ -1,0 +1,137 @@
+"use client";
+
+// In-app notices (PLAN.md item 2, phase A): "Your booking was cancelled" when someone else (staff)
+// cancels a booking for you. Rows are written by a database trigger; each person reads only their
+// own (RLS). The list refreshes whenever the calendar reloads, which already happens on every
+// live "booking changed" broadcast, so new notices show up within about a second.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { dayOf, formatClock, formatShortDay, minutesOf } from "@/lib/time";
+
+export type Notice = {
+  id: number;
+  kind: "cancelled" | "moved" | "booked_for_you";
+  space_name: string;
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+/** Your notices (newest first), reloaded whenever `refreshKey` changes. */
+export function useNotices(supabase: SupabaseClient, ready: boolean, refreshKey: number, onNew?: (n: Notice) => void) {
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const seen = useRef<Set<number> | null>(null);
+  const onNewRef = useRef(onNew);
+  useEffect(() => {
+    onNewRef.current = onNew;
+  }, [onNew]);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase
+      .from("notifications")
+      .select("id, kind, space_name, starts_at, ends_at, reason, created_at, read_at")
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (!data) return;
+    const list = data as Notice[];
+    // Tell the page about notices that arrived while it was open (not the ones already there).
+    if (seen.current) {
+      const fresh = list.find((n) => !n.read_at && !seen.current!.has(n.id));
+      if (fresh) onNewRef.current?.(fresh);
+    }
+    seen.current = new Set(list.map((n) => n.id));
+    setNotices(list);
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!ready) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching external data
+    load();
+  }, [ready, load, refreshKey]);
+
+  const markAllRead = useCallback(async () => {
+    if (!notices.some((n) => !n.read_at)) return;
+    await supabase.rpc("mark_notifications_read");
+    setNotices((list) => list.map((n) => (n.read_at ? n : { ...n, read_at: new Date().toISOString() })));
+  }, [supabase, notices]);
+
+  return { notices, unread: notices.filter((n) => !n.read_at).length, markAllRead };
+}
+
+/** One-line summary, also used for the toast. */
+export function noticeHeadline(n: Notice) {
+  return n.kind === "cancelled" ? "Your booking was cancelled" : n.kind === "moved" ? "Your booking was moved" : "A booking was made for you";
+}
+
+function when(n: Notice) {
+  const day = dayOf(new Date(n.starts_at));
+  const a = formatClock(Math.round(minutesOf(new Date(n.starts_at)))).replace(/ (AM|PM)$/, "");
+  const b = formatClock(Math.round(minutesOf(new Date(n.ends_at))));
+  return { day, text: `${formatShortDay(day)}, ${a}–${b}` };
+}
+
+function ago(iso: string) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h ago`;
+  return new Date(iso).toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" });
+}
+
+/** The notices sheet (rendered outside .pb like the other dialogs). */
+export function NoticesSheet({ notices, onClose, onView }: { notices: Notice[]; onClose: () => void; onView: (day: string) => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(42,37,32,.32)] sm:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Notices" className="pb-sheet m-3 max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-[28px] p-5" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="pb-title">Notices</h3>
+          <button onClick={onClose} className="h-11 w-11 text-zinc-500 hover:text-zinc-800" aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {notices.length === 0 ? (
+          <p className="py-6 text-center text-sm text-zinc-600">No notices. If staff ever cancel or move one of your bookings, you’ll see it here.</p>
+        ) : (
+          <ul className="space-y-2">
+            {notices.map((n) => {
+              const w = when(n);
+              return (
+                <li key={n.id} className={`rounded-2xl p-3 ring-1 ${n.read_at ? "bg-white/60 ring-zinc-200" : "bg-white ring-[#e7c46a]"}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-semibold">
+                      {!n.read_at && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#800000] align-middle" aria-label="New" />}
+                      {noticeHeadline(n)}
+                    </p>
+                    <span className="shrink-0 text-xs text-zinc-500">{ago(n.created_at)}</span>
+                  </div>
+                  <p className="mt-0.5 text-sm text-zinc-700">
+                    {n.space_name} · {w.text} · by staff
+                  </p>
+                  {n.reason && <p className="mt-1 font-serif text-[15px] italic text-zinc-800">“{n.reason}”</p>}
+                  <button
+                    className="mt-2 text-sm font-semibold text-[#800000] hover:underline"
+                    onClick={() => {
+                      onView(w.day);
+                      onClose();
+                    }}
+                  >
+                    View that day →
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -52,7 +52,6 @@
 .pb .env-preview { background: #6d28d9; }
 .pb .env-demo { background: #475569; }
 .pb .role-pill { font-size: 12px; font-weight: 650; color: var(--ink-2); background: rgba(42,37,32,.06); border-radius: 12px; padding: 3px 9px; margin-right: 2px; white-space: nowrap; }
-@media (max-width: 359px) { .pb .role-pill { display: none; } }
 .pb .top-r { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .pb .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; color: var(--ink); }
 .pb .icon-btn:hover { background: rgba(42,37,32,.05); }
@@ -60,7 +59,16 @@
 .pb .badge { position: absolute; top: 6px; right: 5px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--maroon); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
 .pb .staff-link { font-size: 13px; font-weight: 650; color: var(--maroon); padding: 0 10px; height: 36px; display: inline-flex; align-items: center; border-radius: 18px; border: 1px solid var(--line); white-space: nowrap; }
 .pb .staff-link:hover { background: rgba(128,0,0,.05); }
-@media (max-width: 419px) { .pb .staff-link .sl-long { display: none; } .pb .logo { width: 96px; } }
+.pb .logo-mark { display: none; width: 36px; height: 36px; border-radius: 50%; background: #fff; flex: none; }
+@media (max-width: 419px) { .pb .staff-link .sl-long { display: none; } }
+/* Phones: the round mark instead of the wide logo, slightly narrower icon buttons. */
+@media (max-width: 479px) {
+  .pb .logo { display: none; }
+  .pb .logo-mark { display: block; }
+  .pb .top { gap: 8px; padding-left: 10px; }
+  .pb .top-r .icon-btn { width: 40px; }
+}
+@media (max-width: 369px) { .pb .role-pill { display: none; } }
 .pb .day { display: flex; align-items: center; padding: 6px 0 0; }
 .pb .day .icon-btn svg { width: 18px; height: 18px; }
 .pb .day h1 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 20px; letter-spacing: -.015em; flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

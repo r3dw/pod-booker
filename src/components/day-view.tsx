@@ -34,6 +34,7 @@ import type { Profile, Slot, Space } from "@/lib/types";
 import { AvailabilityRing, type RingTone } from "./availability-ring";
 import { BookingPanel, type Selection } from "./booking-panel";
 import { MyBookings } from "./my-bookings";
+import { NoticesSheet, noticeHeadline, useNotices } from "./notices";
 import { SpacePhotoDialog, bookableText } from "./space-photo";
 import "./pod-calendar.css";
 
@@ -94,10 +95,15 @@ export default function DayView({
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }, []);
   const onPast = useCallback(() => showToast("That time has passed. Pick a later time."), [showToast]);
+  const [noticesOpen, setNoticesOpen] = useState(false);
   const [nowState, setNow] = useState(() => Date.now());
   const now = demo?.now ?? nowState;
   const [refreshKey, setRefreshKey] = useState(0);
   const [specialDays, setSpecialDays] = useState<Map<string, SpecialDay>>(new Map());
+  // In-app notices (cancelled by staff). Reloads with the calendar, so live broadcasts refresh it.
+  const { notices, unread, markAllRead } = useNotices(sb.supabase, sb.ready && !demo, refreshKey, (n) =>
+    showToast(`${noticeHeadline(n)}: ${n.space_name}. Tap the bell for details.`),
+  );
 
   // Re-render every 30 s so past time and the "now" line stay current.
   useEffect(() => {
@@ -455,6 +461,9 @@ export default function DayView({
             {/* Official CLC logo, used as supplied (full color on a light surface). */}
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG logo, no optimization needed */}
             <img className="logo" src="/brand/clc-logo.svg" alt="The University of Chicago, Chicago Language Center" width={150} height={46} />
+            {/* Narrow phones: the round CLC mark (also official, unmodified) on a white disc. */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- small PNG mark */}
+            <img className="logo-mark" src="/brand/clc-avatar.png" alt="" width={36} height={36} aria-hidden="true" />
             <span className="brandsep" aria-hidden="true" />
             <div className="app-name">
               Pod Booker
@@ -484,6 +493,21 @@ export default function DayView({
                   Staff<span className="sl-long">&nbsp;tools</span>
                 </Link>
               )}
+              <button
+                className="icon-btn"
+                onClick={() => {
+                  setNoticesOpen(true);
+                  markAllRead();
+                }}
+                aria-label={unread ? `Notices (${unread} new)` : "Notices"}
+                title="Notices"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9" />
+                  <path d="M10 19a2 2 0 0 0 4 0" />
+                </svg>
+                {unread > 0 && <span className="badge">{unread}</span>}
+              </button>
               <button className="icon-btn" onClick={() => setMineOpen(true)} aria-label={`My bookings (${mineCount} upcoming)`} title="My bookings">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="4" y="5" width="16" height="15" rx="3" />
@@ -688,6 +712,8 @@ export default function DayView({
           <MyBookings profile={profile} spaces={spaces} supabase={supabase} ready={ready} refreshKey={refreshKey} countOnly onCount={setMineCount} onView={setDay} onChanged={() => load(day)} />
         </div>
       )}
+
+      {noticesOpen && <NoticesSheet notices={notices} onClose={() => setNoticesOpen(false)} onView={setDay} />}
 
       {toast && (
         <div className="pb-toast" role="status">

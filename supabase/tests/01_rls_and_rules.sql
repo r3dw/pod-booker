@@ -371,6 +371,21 @@ select tests.login('t_sa');
 select tests.ok((select count(*) = 0 from public.booking_changes), 'students cannot read the change history');
 select tests.ok((select cancel_reason = 'Student asked to move it' from public.bookings where id = :'override_id'),
                 'the student sees why their booking was cancelled');
+
+-- In-app notices: staff cancelled t_sa's booking above (with a reason); t_sa cancelled one of
+-- their own earlier, which must not create a notice.
+select tests.ok((select count(*) = 1 from public.notifications), 'a student gets one notice: the cancellation by staff, not their own');
+select tests.ok((select kind = 'cancelled' and space_name = 'Pod 215' and reason = 'Student asked to move it' and read_at is null
+                 from public.notifications),
+                'the notice has the space, the reason, and is unread');
+select tests.fails($$insert into public.notifications (user_id, kind, space_name, starts_at, ends_at)
+                     values ('t_sa', 'cancelled', 'Pod 206', now(), now())$$,
+                   'permission denied', 'nobody can write notices directly');
+select tests.ok(public.mark_notifications_read() = 1, 'mark own notices read');
+select tests.ok((select read_at is not null from public.notifications), 'the notice is now read');
+select tests.login('t_sb');
+select tests.ok((select count(*) = 0 from public.notifications where user_id = 't_sa'), 'students cannot see other people''s notices');
+select tests.ok(public.mark_notifications_read() = 0, 'marking read never touches other people''s notices');
 select tests.fails($$select public.booking_policy_check('t_sb', 5::smallint, now(), now() + interval '1 hour')$$,
                    'Only staff', 'students cannot check other people''s rules');
 
