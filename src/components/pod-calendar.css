@@ -144,6 +144,7 @@
 .pb .blk.free .book { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 34px; padding: 0 13px 0 11px; border-radius: 17px; background: #fff; border: 1.5px solid var(--free-bd); color: var(--free-tx); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; transition: background .2s, color .2s, border-color .2s; }
 .pb button.blk.free:hover .book, .pb button.blk.free:focus-visible .book { background: var(--free); border-color: var(--free); color: #fff; }
 .pb .blk.free .tick { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(31,122,69,.22); pointer-events: none; }
+.pb .blk.free .tick.hr { border-top: 1px solid rgba(31,122,69,.3); } /* hours solid, half hours dashed: matches the hour labels */
 .pb .blk.free .t, .pb .blk.free .s, .pb .blk.free .hint { pointer-events: none; }
 .pb .blk.free .hint { font-size: 12px; font-weight: 600; color: var(--free-tx); opacity: .7; margin-top: 3px; white-space: nowrap; }
 .pb .blk.free.past { border: 0; background: none; cursor: default; }

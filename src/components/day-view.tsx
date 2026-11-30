@@ -853,8 +853,9 @@ function Lane({
       if (m <= L.from) continue;
       const y = L.Y(m);
       if (m < CLOSE) lines.push(<div key={`l${m}`} className="hl" style={{ top: y }} />);
-      if ((!showNow || Math.abs(y - yNow) > 16) && y - lastY > 18 && y < L.laneH - 6) {
-        gut.push(<span key={`g${m}`} style={{ top: y }}>{clock(m).replace(":00", "")}</span>);
+      // 5:00 sits on the lane's bottom edge; nudge its label up so it isn't clipped.
+      if ((!showNow || Math.abs(y - yNow) > 16) && y - lastY > 18 && (y < L.laneH - 6 || m === CLOSE)) {
+        gut.push(<span key={`g${m}`} style={{ top: Math.min(y, L.laneH - 5) }}>{clock(m).replace(":00", "")}</span>);
         lastY = y;
       }
     }
@@ -942,7 +943,7 @@ function LaneBlock({
         aria-label={`Book ${space.name}, free ${range(blk.a, blk.b)}`}
       >
         {ticks.map((m) => (
-          <i key={m} className="tick" style={{ top: ((m - blk.a) / dur) * (h - 4) }} aria-hidden="true" />
+          <i key={m} className={m % 60 ? "tick" : "tick hr"} style={{ top: ((m - blk.a) / dur) * (h - 4) }} aria-hidden="true" />
         ))}
         <span className="t"><span>{label}</span></span>
         <span className="s">{sub}</span>

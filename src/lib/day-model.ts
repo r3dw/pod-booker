@@ -106,10 +106,10 @@ export function freeMinutesLeft(entries: Entry[], nowM: number): number {
 /**
  * Proportional layout that never squeezes a block below a tappable height:
  * blocks shorter than their minimum get the minimum; the rest share what's left.
- * Sets y/h on each block and returns a minute → y function.
+ * Sets y/h on each block (starting at `top`) and returns a minute → y function.
  */
-export function layout(list: Block[], H: number): (m: number) => number {
-  if (!list.length) return () => 0;
+export function layout(list: Block[], H: number, top = 0): (m: number) => number {
+  if (!list.length) return () => top;
   const pastMin = Math.min(22, H / list.length);
   const minOf = (it: Block) => (it.past ? pastMin : it.k === "free" ? 50 : 40);
   const fixed = new Set<number>();
@@ -127,7 +127,7 @@ export function layout(list: Block[], H: number): (m: number) => number {
     });
     if (!changed) break;
   }
-  let y = 0;
+  let y = top;
   list.forEach((it, i) => {
     it.h = fixed.has(i) ? minOf(it) : (it.b - it.a) * k;
     it.y = y;
@@ -135,7 +135,7 @@ export function layout(list: Block[], H: number): (m: number) => number {
   });
   return (m: number) => {
     for (const it of list) if (m >= it.a && m <= it.b) return it.y! + ((m - it.a) / (it.b - it.a || 1)) * it.h!;
-    return m < list[0].a ? 0 : H;
+    return m < list[0].a ? top : top + H;
   };
 }
 
@@ -170,15 +170,15 @@ export function laneLayout(blocks: Block[], nowM: number, H: number, expanded: b
     const past = blocks
       .filter((it) => it.a < nowM)
       .map((it) => ({ ...it, b: Math.min(it.b, nowM), past: true, split: it.b > nowM }));
-    const Yp = layout(past, pastH), Yf = layout(fut, futH);
-    fut.forEach((it) => (it.y = (it.y ?? 0) + pastH));
+    // The upcoming blocks sit below the miniature past; Yf already includes that offset.
+    const Yp = layout(past, pastH), Yf = layout(fut, futH, pastH);
     return {
       mode: "capped" as LaneMode,
       from: OPEN,
       list: [...past, ...fut],
       laneH: H,
       scroll: false,
-      Y: (m: number) => (m <= nowM ? Yp(m) : pastH + Yf(m)),
+      Y: (m: number) => (m <= nowM ? Yp(m) : Yf(m)),
     };
   }
   return { mode: "folded" as LaneMode, from: nowM, list: fut, ...fit(fut, withRow) };
