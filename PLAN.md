@@ -15,6 +15,18 @@ Also done (Nov 29): item 11 (role shown, room QR codes, branded sign-in, staff t
 pod photos, the past-time notice, and the demo script (`docs/DEMO.md`).
 Still open, likely after the fair: items 2, 4, 5, 6, 7, 8 and the rest of 9.
 
+**Order after the fair (decided Nov 29):**
+1. Item 2: staff move a booking with a reason, and notify the person. **In-app notifications only
+   for now** (no email service).
+2. Item 4: warnings log and blocking.
+3. Item 5: instructor priority (rule to be defined; builds on item 2's move + notify).
+4. Item 8: usage tracking (after a few weeks of real use; feeds the before/after tally).
+5. Item 7: staff tab for next year's closed days (2026–27 is seeded through Sept 2027).
+
+**After v2 (further action):** item 6, account hygiene (re-sign-up lockout, email-change check,
+deactivate). Deferred on Nov 29 so sign-in isn't touched before the fair.
+Any time: the dashboard items in 9 (usage alerts, Supabase rename).
+
 ---
 
 ## 1. Accountability: who cancelled and why *(from the Nov 17 security review; done Nov 29)*
@@ -40,7 +52,7 @@ and staff can cancel anything, including past bookings.
 - `staff_move_booking`: changes the time and/or space. The overlap constraint checks the new slot
   automatically. Each move writes to `booking_changes`.
 - Notify the person: an in-app `notifications` table, shown on their next sign-in.
-- **Decide:** email as well? It needs a sender (Resend's free tier), which adds a new service.
+- ~~**Decide:** email as well?~~ **In-app only for now** (Nov 29); email (e.g. Resend) can come later.
 
 ## 2b. Staff overrides, never blind *(added and done Nov 29)*
 
@@ -128,7 +140,7 @@ taken by hand.
   the move/cancel flow from item 2.
 - Current instructor limits (set Nov 17): 3 hours per booking, 3 upcoming bookings, 7 days ahead.
 
-## 6. Account hygiene *(from the Nov 17 security review)*
+## 6. Account hygiene *(from the Nov 17 security review; deferred until after v2)*
 
 - **Re-sign-up lockout:** `profiles.email` is unique, so someone deleted in Clerk and signed up
   again gets a new Clerk id, and profile creation fails. Fix: let `ensure_profile` move the
