@@ -1,8 +1,11 @@
 "use client";
 
+// Staff tools in the v2 look ("Glass Tabs", design/explore5/01-glass-tabs.html): a floating glass
+// tab bar with a sliding highlight above one reeded-glass panel. Styles: staff.css (scoped .pbs).
+// All writes go through the same checked database functions as before.
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { btn, btnPrimary, field, label } from "@/components/ui";
+import type React from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImportTab } from "@/components/import-tab";
 import { useSupabase } from "@/lib/supabase-browser";
 import {
@@ -19,20 +22,21 @@ import {
 } from "@/lib/time";
 import type { Kind, Profile, Role, Space } from "@/lib/types";
 
-const help = "mb-4 text-sm text-zinc-500";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
 const TABS = [
-  { id: "add", label: "Add class or session" },
-  { id: "classes", label: "Classes & sessions" },
-  { id: "import", label: "Import from Registrar" },
-  { id: "people", label: "People and roles" },
-  { id: "history", label: "History" },
+  { id: "add", label: "Add class or session", icon: "add" },
+  { id: "classes", label: "Classes & sessions", icon: "list" },
+  { id: "import", label: "Import from Registrar", icon: "file" },
+  { id: "people", label: "People and roles", icon: "people" },
+  { id: "history", label: "History", icon: "history" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 export default function StaffTools({ me, spaces, initialTab }: { me: Profile; spaces: Space[]; initialTab?: string }) {
+  const { supabase, ready } = useSupabase();
   const [tab, setTab] = useState<Tab>(TABS.some((t) => t.id === initialTab) ? (initialTab as Tab) : "add");
+  const [counts, setCounts] = useState<{ classes?: number; people?: number; overrides?: number }>({});
 
   function choose(t: Tab) {
     setTab(t);
@@ -40,32 +44,117 @@ export default function StaffTools({ me, spaces, initialTab }: { me: Profile; sp
     window.history.replaceState(null, "", `/staff?tab=${t}`);
   }
 
+  // Counts for the tab badges.
+  const loadCounts = useCallback(async () => {
+    const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const [series, people, overrides] = await Promise.all([
+      supabase.from("bookings").select("series_id").not("series_id", "is", null).eq("status", "active").gte("ends_at", new Date().toISOString()),
+      supabase.from("profiles").select("id", { count: "exact", head: true }),
+      supabase.from("booking_changes").select("id", { count: "exact", head: true }).eq("action", "override").gte("changed_at", weekAgo),
+    ]);
+    setCounts({
+      classes: series.data ? new Set((series.data as { series_id: string }[]).map((r) => r.series_id)).size : undefined,
+      people: people.count ?? undefined,
+      overrides: overrides.count ?? undefined,
+    });
+  }, [supabase]);
+  useEffect(() => {
+    if (!ready) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching external data
+    loadCounts();
+  }, [ready, loadCounts, tab]);
+
+  // The sliding highlight under the active tab.
+  const barRef = useRef<HTMLDivElement>(null);
+  const lensRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const bar = barRef.current, lens = lensRef.current;
+      const el = bar?.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+      if (!bar || !lens || !el) return;
+      lens.style.width = `${el.offsetWidth}px`;
+      lens.style.transform = `translateX(${el.offsetLeft - 6}px)`;
+      el.scrollIntoView({ block: "nearest", inline: "center" });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [tab, counts]);
+
+  function onTabKey(e: React.KeyboardEvent) {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    const t = TABS[(next + TABS.length) % TABS.length].id;
+    choose(t);
+    barRef.current?.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus();
+  }
+
+  const badge = (id: Tab) => (id === "classes" ? counts.classes : id === "people" ? counts.people : id === "history" ? counts.overrides || undefined : undefined);
+
   return (
-    <div>
-      <div role="tablist" className="mb-5 flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-800">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => choose(t.id)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
-              tab === t.id
-                ? "border-zinc-900 text-zinc-900 dark:border-zinc-100 dark:text-zinc-100"
-                : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+    <>
+      <div className="tabwrap">
+        <div className="tabscroll">
+          <div className="tabbar glass" role="tablist" aria-label="Staff tools" ref={barRef} onKeyDown={onTabKey}>
+            <span className="lens" ref={lensRef} aria-hidden="true" />
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                data-tab={t.id}
+                className="tab"
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls="staff-panel"
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => choose(t.id)}
+              >
+                <TabIcon name={t.icon} />
+                {t.label}
+                {badge(t.id) !== undefined && (
+                  <span className="cnt" title={t.id === "history" ? "Overrides this week" : undefined}>
+                    {badge(t.id)}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
-      <div role="tabpanel">
-        {tab === "add" && <SeriesForm spaces={spaces} />}
-        {tab === "classes" && <SeriesList spaces={spaces} />}
-        {tab === "import" && <ImportTab spaces={spaces} />}
-        {tab === "people" && <People me={me} />}
-        {tab === "history" && <History spaces={spaces} />}
+      <div className="panelwrap">
+        <section className="panel glass reeded" role="tabpanel" id="staff-panel" aria-labelledby={`tab-${tab}`}>
+          {tab === "add" && <SeriesForm spaces={spaces} onAdded={loadCounts} />}
+          {tab === "classes" && <SeriesList spaces={spaces} onAdd={() => choose("add")} />}
+          {tab === "import" && <ImportTab spaces={spaces} />}
+          {tab === "people" && <People me={me} />}
+          {tab === "history" && <History spaces={spaces} />}
+        </section>
       </div>
+    </>
+  );
+}
+
+function ToolHead({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="tool-h">
+      <div>
+        <h2>{title}</h2>
+        <p>{children}</p>
+      </div>
+      {right}
+    </div>
+  );
+}
+
+function Alert({ kind, children }: { kind: "err" | "ok"; children: React.ReactNode }) {
+  return kind === "err" ? (
+    <div role="alert" className="alert conf">{children}</div>
+  ) : (
+    <div role="status" className="alert ok">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+      <div>{children}</div>
     </div>
   );
 }
@@ -92,7 +181,15 @@ function defaults(spaces: Space[]) {
   };
 }
 
-function SeriesForm({ spaces }: { spaces: Space[] }) {
+/** How many dates the series covers (before closed days and conflicts are skipped). */
+function countDates(first: string, last: string, weekdays: number[]) {
+  if (!first || !last || last < first || !weekdays.length) return 0;
+  let n = 0;
+  for (let d = first, i = 0; d <= last && i < 400; d = addDays(d, 1), i++) if (weekdays.includes(isoWeekday(d))) n++;
+  return n;
+}
+
+function SeriesForm({ spaces, onAdded }: { spaces: Space[]; onAdded: () => void }) {
   const { supabase } = useSupabase();
   const [form, setForm] = useState(() => defaults(spaces));
   const [busy, setBusy] = useState(false);
@@ -130,129 +227,146 @@ function SeriesForm({ spaces }: { spaces: Space[] }) {
       }
       return setError(error.message);
     }
-    const r = data as { created: number; skipped: string[] };
+    const r = data as { created: number; skipped: string[]; closed?: string[] };
     setConflict(null);
     setResult(
       `Added “${form.title.trim()}”: ${r.created} date${r.created === 1 ? "" : "s"}.` +
-        (r.skipped.length ? ` Skipped (already booked): ${r.skipped.map(shortDay).join(", ")}.` : ""),
+        (r.skipped.length ? ` Skipped (already booked): ${r.skipped.map(shortDay).join(", ")}.` : "") +
+        (r.closed?.length ? ` Skipped closed days: ${r.closed.length}.` : ""),
     );
     setForm(defaults(spaces));
+    onAdded();
   }
 
+  const n = countDates(form.firstDay, form.lastDay, form.weekdays);
   const canSubmit = form.title.trim() && form.weekdays.length > 0 && form.endMin > form.startMin && form.lastDay >= form.firstDay;
+  const space = spaces.find((s) => s.id === form.spaceId);
+  const days = WEEKDAYS.filter((_, i) => form.weekdays.includes(i + 1));
 
   return (
-    <section>
-      <p className={help}>
-        Creates one booking per matching date. If any date is already booked, nothing is added until you choose to skip
-        those dates.
-      </p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block sm:col-span-2">
-          <span className={label}>Name (shown to everyone)</span>
-          <input className={field} value={form.title} onChange={(e) => edit("title", e.target.value)} placeholder="e.g. MPCS 51238 lab" />
-        </label>
-        <label className="block">
-          <span className={label}>Type</span>
-          <select className={field} value={form.kind} onChange={(e) => edit("kind", e.target.value as Kind)}>
-            <option value="class">Class</option>
-            <option value="recurring">Recurring session</option>
-          </select>
-        </label>
-        <label className="block">
-          <span className={label}>Space</span>
-          <select className={field} value={form.spaceId} onChange={(e) => edit("spaceId", Number(e.target.value))}>
-            {spaces.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className={label}>First date</span>
-          <input type="date" className={field} value={form.firstDay} onChange={(e) => edit("firstDay", e.target.value)} />
-        </label>
-        <label className="block">
-          <span className={label}>Last date</span>
-          <input type="date" className={field} value={form.lastDay} onChange={(e) => edit("lastDay", e.target.value)} />
-        </label>
-        <div className="sm:col-span-2">
-          <span className={label}>Repeats on</span>
-          <div className="flex flex-wrap gap-2">
-            {WEEKDAYS.map((d, i) => {
-              const n = i + 1;
-              const on = form.weekdays.includes(n);
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={on}
-                  className={on ? btnPrimary : btn}
-                  onClick={() => edit("weekdays", on ? form.weekdays.filter((x) => x !== n) : [...form.weekdays, n])}
-                >
-                  {d}
+    <>
+      <ToolHead title="Add class or session">
+        One booking per matching date. If any date is already booked, nothing is added until you choose to skip those dates.
+        Closed days (holidays, breaks) are skipped.
+      </ToolHead>
+      <div className="surface form">
+        <div className="fgrid">
+          <div className="fld s2">
+            <span className="lab" id="kind-lab">Type</span>
+            <div className="seg" role="radiogroup" aria-labelledby="kind-lab">
+              {(["class", "recurring"] as const).map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={form.kind === k} onClick={() => edit("kind", k)}>
+                  {k === "class" ? "Class" : "Recurring session"}
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
+          <label className="fld s2">
+            <span className="lab">Space</span>
+            <select className="inp" value={form.spaceId} onChange={(e) => edit("spaceId", Number(e.target.value))}>
+              {spaces.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fld s4">
+            <span className="lab">Name (shown to everyone)</span>
+            <input className="inp" value={form.title} onChange={(e) => edit("title", e.target.value)} placeholder="e.g. ARAB 10100 (Sec. 1, Lecture)" maxLength={120} />
+          </label>
+          <div className="fld s4">
+            <span className="lab" id="days-lab">Repeats on</span>
+            <div className="days" role="group" aria-labelledby="days-lab">
+              {WEEKDAYS.map((d, i) => {
+                const wd = i + 1;
+                const on = form.weekdays.includes(wd);
+                return (
+                  <button key={d} type="button" aria-pressed={on} onClick={() => edit("weekdays", on ? form.weekdays.filter((x) => x !== wd) : [...form.weekdays, wd])}>
+                    {d}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <label className="fld">
+            <span className="lab">Starts</span>
+            <select className="inp" value={form.startMin} onChange={(e) => edit("startMin", Number(e.target.value))}>
+              {timeOptions.slice(0, -1).map((m) => (
+                <option key={m} value={m}>
+                  {formatClock(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fld">
+            <span className="lab">Ends</span>
+            <select className="inp" value={form.endMin} onChange={(e) => edit("endMin", Number(e.target.value))}>
+              {timeOptions.slice(1).map((m) => (
+                <option key={m} value={m} disabled={m <= form.startMin}>
+                  {formatClock(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fld dt">
+            <span className="lab">First date</span>
+            <input type="date" className="inp" value={form.firstDay} onChange={(e) => edit("firstDay", e.target.value)} />
+          </label>
+          <label className="fld dt">
+            <span className="lab">Last date</span>
+            <input type="date" className="inp" value={form.lastDay} onChange={(e) => edit("lastDay", e.target.value)} />
+          </label>
         </div>
-        <label className="block">
-          <span className={label}>Starts</span>
-          <select className={field} value={form.startMin} onChange={(e) => edit("startMin", Number(e.target.value))}>
-            {timeOptions.slice(0, -1).map((m) => (
-              <option key={m} value={m}>
-                {formatClock(m)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className={label}>Ends</span>
-          <select className={field} value={form.endMin} onChange={(e) => edit("endMin", Number(e.target.value))}>
-            {timeOptions.slice(1).map((m) => (
-              <option key={m} value={m} disabled={m <= form.startMin}>
-                {formatClock(m)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
 
-      {conflict && (
-        <div role="alert" className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-          <p className="font-medium">Already booked on: {conflict.split(", ").map(shortDay).join(", ")}</p>
-          <p className="mt-1">Nothing has been added yet. Add the other dates and skip these, or go back and change the details.</p>
+        <div className="fsum">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" /></svg>
+          <span>
+            {n ? (
+              <>
+                <b>{n} date{n === 1 ? "" : "s"}</b>: every {days.join(", ") || "…"}, {formatClock(form.startMin)}–{formatClock(form.endMin)}, in {space?.name ?? "…"}, from{" "}
+                {shortDay(form.firstDay)} to {shortDay(form.lastDay)}.
+              </>
+            ) : (
+              "Pick at least one weekday and a date range."
+            )}
+          </span>
         </div>
-      )}
-      {error && (
-        <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
-          {error}
-        </p>
-      )}
-      {result && (
-        <p role="status" className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
-          {result}
-        </p>
-      )}
 
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        {conflict ? (
-          <>
-            <button className={btn} disabled={busy} onClick={() => setConflict(null)}>
-              Back to editing
+        {conflict && (
+          <div role="alert" className="alert conf">
+            <h3>Some dates are already booked</h3>
+            <ul>
+              {conflict.split(", ").map((d) => (
+                <li key={d}>
+                  <b>{shortDay(d)}</b>
+                </li>
+              ))}
+            </ul>
+            <p style={{ margin: 0 }}>Nothing has been added yet. Add the other dates and skip these, or go back and change the details.</p>
+            <div className="factions">
+              <button className="btn-s" disabled={busy} onClick={() => setConflict(null)}>
+                Back to editing
+              </button>
+              <button className="btn-p" disabled={busy} onClick={() => submit(true)}>
+                {busy ? "Adding…" : "Add the other dates"}
+              </button>
+            </div>
+          </div>
+        )}
+        {error && <Alert kind="err">{error}</Alert>}
+        {result && <Alert kind="ok">{result}</Alert>}
+
+        {!conflict && (
+          <div className="factions">
+            <button className="btn-p" disabled={busy || !canSubmit} onClick={() => submit(false)}>
+              {busy ? "Adding…" : n ? `Add ${n} date${n === 1 ? "" : "s"}` : "Add"}
             </button>
-            <button className={btnPrimary} disabled={busy} onClick={() => submit(true)}>
-              {busy ? "Adding…" : "Add the other dates (skip conflicts)"}
-            </button>
-          </>
-        ) : (
-          <button className={btnPrimary} disabled={busy || !canSubmit} onClick={() => submit(false)}>
-            {busy ? "Adding…" : "Add"}
-          </button>
+            {!form.title.trim() && <span className="hint">Give it a name first.</span>}
+          </div>
         )}
       </div>
-    </section>
+    </>
   );
 }
 
@@ -266,7 +380,7 @@ function shortDay(day: string) {
 type SeriesRow = { series_id: string; title: string | null; kind: Kind; space_id: number; starts_at: string; ends_at: string };
 type SeriesSummary = { id: string; title: string; kind: Kind; space: string; next: SeriesRow; count: number; days: string; last: string };
 
-function SeriesList({ spaces }: { spaces: Space[] }) {
+function SeriesList({ spaces, onAdd }: { spaces: Space[]; onAdd: () => void }) {
   const { supabase, ready } = useSupabase();
   const [series, setSeries] = useState<SeriesSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -307,40 +421,55 @@ function SeriesList({ spaces }: { spaces: Space[] }) {
   }, [ready, load]);
 
   return (
-    <section>
-      <p className={help}>
-        Classes and recurring sessions with dates still ahead. To cancel, open any date on the calendar and choose
-        “Cancel this date” or “Cancel this and later dates”.
-      </p>
-      {error && <p className="mb-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
+    <>
+      <ToolHead title="Classes & sessions">
+        Every class and recurring session that still has dates ahead. To cancel, open a date on the calendar and choose “Cancel this
+        date” or “Cancel this and later dates” (a reason is required).
+      </ToolHead>
+      {error && <Alert kind="err">{error}</Alert>}
       {series === null ? (
-        <p className="text-sm text-zinc-500">Loading…</p>
+        <div className="surface empty">Loading…</div>
       ) : series.length === 0 ? (
-        <p className="text-sm text-zinc-500">None yet.</p>
+        <div className="surface empty">No classes or sessions with dates ahead.</div>
       ) : (
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {series.map((s) => {
-            const nextDay = dayOf(new Date(s.next.starts_at));
-            return (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div>
-                  <div className="font-medium">
-                    {s.title} <span className="text-sm font-normal text-zinc-500">· {s.kind === "class" ? "Class" : "Recurring session"}</span>
+        <div className="surface">
+          <ul className="list">
+            {series.map((s) => {
+              const nextDay = dayOf(new Date(s.next.starts_at));
+              const k = s.kind === "class" ? "class" : "session";
+              return (
+                <li key={s.id} className={`srow ${k}`}>
+                  <span className="kic" aria-hidden="true">
+                    <KindIcon k={k} />
+                  </span>
+                  <div>
+                    <div className="st">
+                      {s.title} <span className={`badge-x ${k}`}>{k === "class" ? "Class" : "Session"}</span>
+                    </div>
+                    <div className="sd">
+                      {s.space} · {s.days} · {formatRange(s.next.starts_at, s.next.ends_at)}
+                    </div>
                   </div>
-                  <div className="text-sm text-zinc-500">
-                    {s.space} · {s.days} · {formatRange(s.next.starts_at, s.next.ends_at)} · next {shortDay(nextDay)} · {s.count} left, until{" "}
-                    {shortDay(s.last)}
+                  <div className="snext">
+                    <b>Next {shortDay(nextDay)}</b>
+                    {s.count} left · until {shortDay(s.last)}
                   </div>
-                </div>
-                <Link className={btn} href={`/?day=${nextDay}`}>
-                  View
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                  <Link className="btn-s" href={`/?day=${nextDay}`}>
+                    View
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
-    </section>
+      <div className="listfoot">
+        <span>{series ? `${series.length} series · past-only series drop off this list` : ""}</span>
+        <button className="btn-g" onClick={onAdd}>
+          + Add class or session
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -389,75 +518,80 @@ function History({ spaces }: { spaces: Space[] }) {
     load();
   }, [ready, load]);
 
+  const count = (f: "all" | "cancel" | "override") => rows?.filter((r) => f === "all" || r.action === f).length ?? 0;
   const shown = rows?.filter((r) => filter === "all" || r.action === filter) ?? [];
   return (
-    <section>
-      <p className={help}>
-        Cancellations and staff overrides from the last {HISTORY_DAYS} days: who did it, when, and why. Only staff can see
-        this.
-      </p>
-      <div className="mb-3 flex gap-1 text-sm">
-        {(["all", "cancel", "override"] as const).map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            aria-pressed={filter === f}
-            className={`rounded-md px-2.5 py-1 font-medium ${filter === f ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
-          >
-            {f === "all" ? "All" : f === "cancel" ? "Cancellations" : "Overrides"}
-          </button>
-        ))}
-      </div>
-      {error && <p className="mb-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
+    <>
+      <ToolHead
+        title="History"
+        right={
+          <div className="seg" role="radiogroup" aria-label="Show">
+            {(["all", "cancel", "override"] as const).map((f) => (
+              <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+                {f === "all" ? "All" : f === "cancel" ? "Cancellations" : "Overrides"}
+                <span className="n">{count(f)}</span>
+              </button>
+            ))}
+          </div>
+        }
+      >
+        Cancellations and staff overrides from the last {HISTORY_DAYS} days: who did it, when, why, and which rules were set aside.
+      </ToolHead>
+      {error && <Alert kind="err">{error}</Alert>}
       {rows === null ? (
-        <p className="text-sm text-zinc-500">Loading…</p>
+        <div className="surface empty">Loading…</div>
       ) : shown.length === 0 ? (
-        <p className="text-sm text-zinc-500">Nothing in the last {HISTORY_DAYS} days.</p>
+        <div className="surface empty">Nothing in the last {HISTORY_DAYS} days.</div>
       ) : (
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {shown.map((r) => {
-            const b = r.booking;
-            const space = b ? (spaces.find((s) => s.id === b.space_id)?.name ?? "?") : "?";
-            const what = b
-              ? b.kind === "class" || b.kind === "recurring"
-                ? (b.title ?? "Class")
-                : `${who(b.for) ?? (b.kind === "walkin" ? "Walk-in" : "Booking")}${b.kind === "walkin" ? " (walk-in)" : ""}`
-              : "Deleted booking";
-            return (
-              <li key={r.id} className="py-3 text-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <div className="surface">
+          <ul className="list">
+            {shown.map((r) => {
+              const b = r.booking;
+              const space = b ? (spaces.find((s) => s.id === b.space_id)?.name ?? "?") : null;
+              const what = b
+                ? b.kind === "class" || b.kind === "recurring"
+                  ? (b.title ?? "Class")
+                  : `${who(b.for) ?? (b.kind === "walkin" ? "Walk-in" : "Booking")}${b.kind === "walkin" ? " (walk-in)" : ""}`
+                : "Deleted booking";
+              return (
+                <li key={r.id} className="hrow">
                   <div>
-                    <span
-                      className={`mr-2 rounded px-1.5 py-0.5 text-xs font-semibold ${r.action === "cancel" ? "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200"}`}
-                    >
+                    <span className={`badge-x ${r.action === "cancel" ? "cancel" : "override"}`}>
                       {r.action === "cancel" ? "Cancelled" : r.action === "override" ? "Override" : "Moved"}
                     </span>
-                    <span className="font-medium">{what}</span>
+                    <div className="hwhat">
+                      {what} {space && <span>· {space}</span>}
+                    </div>
                     {b && (
-                      <span className="text-zinc-500">
-                        {" "}· {space} · {formatDay(dayOf(new Date(b.starts_at)))} · {formatRange(b.starts_at, b.ends_at)}
-                      </span>
+                      <div className="hwhen">
+                        {shortDay(dayOf(new Date(b.starts_at)))} · {formatRange(b.starts_at, b.ends_at)}
+                      </div>
                     )}
                   </div>
-                  <span className="text-xs text-zinc-500">
-                    {who(r.by) ?? "?"} ·{" "}
-                    {new Date(r.changed_at).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" })}
-                  </span>
-                </div>
-                {r.reason && <p className="mt-1 text-zinc-700 dark:text-zinc-300">“{r.reason}”</p>}
-                {r.action === "override" && r.details && r.details.length > 0 && (
-                  <ul className="mt-1 list-inside list-disc text-xs text-amber-900 dark:text-amber-200">
-                    {r.details.map((d) => (
-                      <li key={d}>{d}</li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  <div>
+                    {r.reason ? <p className="reason">“{r.reason}”</p> : <p className="reason none">No reason given</p>}
+                    {r.action === "override" && r.details && r.details.length > 0 && (
+                      <ul className="rules">
+                        <span className="kk">Rule set aside</span>
+                        {r.details.map((d) => (
+                          <li key={d}>{d}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="hby">
+                    <span>
+                      by <b>{who(r.by) ?? "?"}</b>
+                    </span>
+                    <span>{new Date(r.changed_at).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" })}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
-    </section>
+    </>
   );
 }
 
@@ -466,8 +600,11 @@ function History({ spaces }: { spaces: Space[] }) {
 
 type PersonRow = { id: string; email: string; display_name: string | null; role: Role };
 
-const roleSelect =
-  "w-36 shrink-0 rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-base sm:text-sm disabled:opacity-60 dark:border-zinc-600 dark:bg-zinc-950";
+function initials(p: PersonRow) {
+  const src = p.display_name || p.email.split("@")[0];
+  const parts = src.split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
 
 function People({ me }: { me: Profile }) {
   const { supabase, ready } = useSupabase();
@@ -503,44 +640,84 @@ function People({ me }: { me: Profile }) {
     load(q);
   }
 
+  const byRole = (r: Role) => people?.filter((p) => p.role === r).length ?? 0;
   return (
-    <section>
-      <p className={help}>
-        Everyone starts as a student after their first sign-in. People appear here once they have signed in.
-      </p>
-      <input className={`${field} mb-3`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" />
-      {error && <p className="mb-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
+    <>
+      <ToolHead title="People and roles">
+        Everyone starts as a student after their first sign-in, and appears here once they have signed in. Only staff can change roles.
+      </ToolHead>
+      <div className="ptools">
+        <label className="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <span className="sr">Search people</span>
+          <input className="inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" />
+        </label>
+        {people && (
+          <span className="rolecount">
+            {byRole("student")} students · {byRole("instructor")} instructors · {byRole("staff")} staff
+          </span>
+        )}
+      </div>
+      {error && <Alert kind="err">{error}</Alert>}
       {people === null ? (
-        <p className="text-sm text-zinc-500">Loading…</p>
+        <div className="surface empty">Loading…</div>
       ) : people.length === 0 ? (
-        <p className="text-sm text-zinc-500">No one found.</p>
+        <div className="surface empty">No one found.</div>
       ) : (
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {people.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
-              <div className="min-w-0">
-                <div className="truncate font-medium">
-                  {p.display_name || p.email}
-                  {p.id === me.id && <span className="ml-2 text-xs font-normal text-zinc-500">(you)</span>}
+        <div className="surface">
+          <ul className="list">
+            {people.map((p) => (
+              <li key={p.id} className="prow">
+                <span className={`pav ${p.role}`} aria-hidden="true">
+                  {initials(p)}
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="pn">
+                    {p.display_name || p.email}
+                    {p.id === me.id && <span className="you">You</span>}
+                  </div>
+                  {p.display_name && <div className="pe">{p.email}</div>}
                 </div>
-                {p.display_name && <div className="truncate text-sm text-zinc-500">{p.email}</div>}
-              </div>
-              <select
-                className={roleSelect}
-                value={p.role}
-                disabled={savingId === p.id || p.id === me.id}
-                title={p.id === me.id ? "You can’t change your own role" : undefined}
-                onChange={(e) => setRole(p, e.target.value as Role)}
-                aria-label={`Role for ${p.email}`}
-              >
-                <option value="student">Student</option>
-                <option value="instructor">Instructor</option>
-                <option value="staff">Staff</option>
-              </select>
-            </li>
-          ))}
-        </ul>
+                <div className="rolebox">
+                  <select
+                    className="inp"
+                    value={p.role}
+                    disabled={savingId === p.id || p.id === me.id}
+                    onChange={(e) => setRole(p, e.target.value as Role)}
+                    aria-label={`Role for ${p.display_name || p.email}`}
+                  >
+                    <option value="student">Student</option>
+                    <option value="instructor">Instructor</option>
+                    <option value="staff">Staff</option>
+                  </select>
+                  {p.id === me.id && <span className="lockn">You can’t change your own role</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </section>
+      <p className="rulenote">Students: 2 h per booking, 1 upcoming. Instructors: 3 h, 3 upcoming, and Room 208. Staff: no limits, all rooms, staff tools.</p>
+    </>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Icons
+
+function KindIcon({ k }: { k: "class" | "session" }) {
+  return k === "class" ? (
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M2 3.5h4.5a1.5 1.5 0 011.5 1.5v8a1.5 1.5 0 00-1.5-1.5H2zM14 3.5H9.5A1.5 1.5 0 008 5v8a1.5 1.5 0 011.5-1.5H14z" /></svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 2l4 4-4 4" /><path d="M3 12V10a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 12v2a4 4 0 0 1-4 4H3" /></svg>
+  );
+}
+
+function TabIcon({ name }: { name: (typeof TABS)[number]["icon"] }) {
+  const p = { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (name === "add") return <svg {...p}><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16M12 13v5M9.5 15.5h5" /></svg>;
+  if (name === "list") return <svg {...p}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></svg>;
+  if (name === "file") return <svg {...p}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>;
+  if (name === "people") return <svg {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></svg>;
+  return <svg {...p}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg>;
 }

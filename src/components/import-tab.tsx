@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { btn, btnPrimary } from "@/components/ui";
 import { parseCsv, parseRegistrarRows, type ImportRow } from "@/lib/registrar-import";
 import { useSupabase } from "@/lib/supabase-browser";
 import { formatClock, formatDay } from "@/lib/time";
@@ -76,100 +75,133 @@ export function ImportTab({ spaces }: { spaces: Space[] }) {
 
   const totalCreated = Object.values(results).reduce((n, r) => n + (r.ok ? r.created : 0), 0);
 
-  return (
-    <section>
-      <p className="mb-4 text-sm text-zinc-500">
-        Upload a Registrar class export (.xlsx or .csv). Each class becomes a series of bookings. Times are rounded out
-        to the quarter hour, meetings that already started are skipped, closed days (holidays, breaks) are skipped, and
-        any date that’s already booked is listed, not overwritten. The file is read in your browser and not uploaded.
-      </p>
+  const problems = rows ? rows.length - ready.length : 0;
+  const fileInput = (
+    <input
+      type="file"
+      accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+      className="sr"
+      onChange={(e) => onFile(e.target.files?.[0])}
+    />
+  );
 
-      <label className={`${btn} cursor-pointer`}>
-        Choose file…
-        <input
-          type="file"
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-          className="sr-only"
-          onChange={(e) => onFile(e.target.files?.[0])}
-        />
-      </label>
-      {fileName && <span className="ml-3 text-sm text-zinc-500">{fileName}</span>}
+  return (
+    <>
+      <div className="tool-h">
+        <div>
+          <h2>Import from Registrar</h2>
+          <p>
+            Upload a Registrar class export (.xlsx or .csv). Each class becomes a series of bookings. Times are rounded out to the quarter
+            hour; meetings that already started and closed days are skipped; any date that’s already booked is listed, not overwritten.
+          </p>
+        </div>
+      </div>
+
+      {!rows && (
+        <div className="surface drop">
+          <div className="ic" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M12 17v-6M9.5 13.5 12 11l2.5 2.5" /></svg>
+          </div>
+          <h3>Choose a Registrar export</h3>
+          <p>The file is read in your browser and never uploaded. You’ll see a preview before anything is added.</p>
+          <label className="btn-p" style={{ cursor: "pointer" }}>
+            Choose file…
+            {fileInput}
+          </label>
+          <div className="steps">
+            <span>1 · Choose the file</span>
+            <span>2 · Check the preview</span>
+            <span>3 · Import</span>
+          </div>
+        </div>
+      )}
 
       {error && (
-        <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
+        <div role="alert" className="alert conf">
           {error}
-        </p>
+        </div>
       )}
 
       {rows && (
         <>
-          <p className="mt-4 text-sm">
-            <span className="font-medium">{ready.length}</span> class{ready.length === 1 ? "" : "es"} ready to import
-            {rows.length - ready.length > 0 && <span className="text-amber-700 dark:text-amber-400"> · {rows.length - ready.length} with problems (won’t be imported)</span>}
-          </p>
-          <div className="mt-2 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:bg-zinc-900">
+          <div className="surface filebar">
+            <span className="fileic" aria-hidden="true">{/\.csv$/i.test(fileName ?? "") ? "CSV" : "XLSX"}</span>
+            <div>
+              <div className="fn">{fileName}</div>
+              <div className="fs">
+                {ready.length} class{ready.length === 1 ? "" : "es"} ready
+                {problems > 0 && <span className="warnc"> · {problems} with problems (won’t be imported)</span>}
+              </div>
+            </div>
+            <div className="fbtns">
+              <label className="btn-s" style={{ cursor: "pointer" }}>
+                Choose another…
+                {fileInput}
+              </label>
+              <button className="btn-p" disabled={busy || done || ready.length === 0} onClick={runImport}>
+                {busy ? "Importing…" : done ? `Done: ${totalCreated} added` : `Import ${ready.length} class${ready.length === 1 ? "" : "es"}`}
+              </button>
+            </div>
+          </div>
+          <p className="swipe">Swipe the table sideways for the status →</p>
+          <div className="tscroll surface">
+            <table className="imp">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2">Class</th>
-                  <th className="px-3 py-2">Space</th>
-                  <th className="px-3 py-2">Days</th>
-                  <th className="px-3 py-2">Time</th>
-                  <th className="px-3 py-2">Dates</th>
-                  <th className="px-3 py-2">Status</th>
+                  <th>Class</th>
+                  <th>Space</th>
+                  <th>Days</th>
+                  <th>Time</th>
+                  <th>Dates</th>
+                  <th>Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              <tbody>
                 {rows.map((r) => {
                   const res = results[r.line];
                   return (
-                    <tr key={r.line} className={r.problems.length ? "bg-amber-50/60 dark:bg-amber-950/30" : ""}>
-                      <td className="px-3 py-2">
-                        <div className="font-medium">{r.title || r.raw}</div>
-                        <div className="text-xs text-zinc-500">
+                    <tr key={r.line} className={r.problems.length ? "bad" : ""}>
+                      <td>
+                        <div className="t1">{r.title || r.raw}</div>
+                        <div className="t2">
                           Row {r.line}
                           {r.duplicates > 0 && ` · ${r.duplicates} duplicate row${r.duplicates === 1 ? "" : "s"} merged`}
                         </div>
                       </td>
-                      <td className="px-3 py-2">{r.space?.name ?? <span className="text-zinc-500">{r.roomRaw}</span>}</td>
-                      <td className="px-3 py-2">{r.weekdays.map((d) => DAY_LETTERS[d]).join("")}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">
+                      <td>{r.space?.name ?? <span className="raw">{r.roomRaw}</span>}</td>
+                      <td>{r.weekdays.map((d) => DAY_LETTERS[d]).join("")}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
                         {r.problems.some((p) => p.includes("time")) ? (
                           r.timesRaw
                         ) : (
                           <>
                             {formatClock(r.startMin)}–{formatClock(r.endMin)}
-                            {r.rounded && <div className="text-xs text-zinc-500">from {r.timesRaw}</div>}
+                            {r.rounded && <div className="t2">from {r.timesRaw}</div>}
                           </>
                         )}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {r.firstDay && r.lastDay ? `${short(r.firstDay)} – ${short(r.lastDay)}` : "—"}
-                      </td>
-                      <td className="px-3 py-2">
+                      <td style={{ whiteSpace: "nowrap" }}>{r.firstDay && r.lastDay ? `${short(r.firstDay)} – ${short(r.lastDay)}` : "—"}</td>
+                      <td>
                         {r.problems.length > 0 ? (
-                          <ul className="text-xs text-amber-800 dark:text-amber-300">
-                            {r.problems.map((p) => (
-                              <li key={p}>{p}</li>
-                            ))}
-                          </ul>
+                          <div className="stat prob">
+                            <span aria-hidden="true">⚠</span>
+                            <span>{r.problems.join("; ")}</span>
+                          </div>
                         ) : !res ? (
-                          <span className="text-xs text-zinc-500">{busy ? "Waiting…" : "Ready"}</span>
+                          busy ? (
+                            <div className="stat ready"><span className="spin" aria-hidden="true" />Waiting…</div>
+                          ) : (
+                            <div className="stat ready">Ready</div>
+                          )
                         ) : res.ok ? (
-                          <div className="text-xs">
-                            <div className="font-medium text-emerald-700 dark:text-emerald-400">
-                              Added {res.created} date{res.created === 1 ? "" : "s"}
-                            </div>
-                            {res.past > 0 && <div className="text-zinc-500">{res.past} already past</div>}
-                            {res.closed > 0 && <div className="text-zinc-500">{res.closed} on closed days</div>}
-                            {res.conflicts.length > 0 && (
-                              <div className="text-amber-800 dark:text-amber-300">
-                                Already booked, skipped: {res.conflicts.map(short).join(", ")}
-                              </div>
-                            )}
+                          <div>
+                            <div className="stat added">✓ Added {res.created} date{res.created === 1 ? "" : "s"}</div>
+                            {res.past > 0 && <div className="res-sub">{res.past} already past</div>}
+                            {res.closed > 0 && <div className="res-sub">{res.closed} on closed days</div>}
+                            {res.conflicts.length > 0 && <div className="res-sub conf">Already booked, skipped: {res.conflicts.map(short).join(", ")}</div>}
                           </div>
                         ) : (
-                          <span className="text-xs text-red-700 dark:text-red-300">{res.error}</span>
+                          <div className="stat prob">{res.error}</div>
                         )}
                       </td>
                     </tr>
@@ -178,19 +210,16 @@ export function ImportTab({ spaces }: { spaces: Space[] }) {
               </tbody>
             </table>
           </div>
-
-          <div className="mt-4 flex items-center justify-end gap-3">
-            {done && !busy && (
-              <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                Done: {totalCreated} booking{totalCreated === 1 ? "" : "s"} added.
-              </span>
-            )}
-            <button className={btnPrimary} disabled={busy || done || ready.length === 0} onClick={runImport}>
-              {busy ? "Importing…" : `Import ${ready.length} class${ready.length === 1 ? "" : "es"}`}
-            </button>
-          </div>
+          {done && !busy && (
+            <div role="status" className="alert ok">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+              <div>
+                Done: {totalCreated} booking{totalCreated === 1 ? "" : "s"} added. They’re on the calendar now and listed under Classes &amp; sessions.
+              </div>
+            </div>
+          )}
         </>
       )}
-    </section>
+    </>
   );
 }

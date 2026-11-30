@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod Booker · Staff tools mockups</title>
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #f2f2f4; color: #18181b; }
+  header { padding: 28px 32px 8px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  header p { margin: 6px 0 0; color: #52525b; font-size: 14px; max-width: 70ch; }
+  h2 { margin: 28px 32px 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: #3f3f46; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; padding: 0 32px 12px; }
+  figure { margin: 0; background: #fff; border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px #0001, 0 4px 16px #0000000d; display: flex; flex-direction: column; gap: 10px; }
+  .phone { display: block; aspect-ratio: 390 / 844; border-radius: 14px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone img, .desk img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .desk { display: block; aspect-ratio: 1440 / 900; border-radius: 6px; overflow: hidden; background: #e4e4e7; outline: 1px solid #0000001a; }
+  .phone:hover, .desk:hover { outline: 2px solid #2563eb; }
+  figcaption { font-size: 13px; line-height: 1.35; display: flex; flex-direction: column; gap: 3px; }
+  figcaption span { color: #52525b; }
+  footer { padding: 16px 32px 32px; color: #71717a; font-size: 12px; }
+</style></head><body>
+<header>
+  <h1>Pod Booker: Staff tools mockups</h1>
+  <p>Staff tools on a phone (390×844) with the desktop version (1440×900) below each. Same sample data in every mockup. Click a thumbnail to open the page and try the tabs.</p>
+</header>
+<h2>Staff tools in the v2 look (desktop first, phone below) · 5</h2><div class="grid">
+  <figure>
+    <a class="phone" href="01-glass-tabs.html" title="Open 01 · Glass Tabs">
+      <img src="thumbs/01-glass-tabs-phone.png" alt="">
+    </a>
+    <a class="desk" href="01-glass-tabs.html" title="Desktop view">
+      <img src="thumbs/01-glass-tabs-desktop.png" alt="">
+    </a>
+    <figcaption><b>01 · Glass Tabs</b><span>Calm and centered (1100 px): a floating frosted-glass segmented tab bar for the five tools with a sliding highlight lens, like the calendar's ring switcher, over one large reeded-glass panel holding the active tool. Starts on Classes &amp; sessions. On a phone the tab bar becomes a horizontally scrolling pill row.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="02-side-rail.html" title="Open 02 · Side Rail">
+      <img src="thumbs/02-side-rail-phone.png" alt="">
+    </a>
+    <a class="desk" href="02-side-rail.html" title="Desktop view">
+      <img src="thumbs/02-side-rail-desktop.png" alt="">
+    </a>
+    <figcaption><b>02 · Side Rail</b><span>A vertical frosted-glass navigation rail on the left (icon, label, one-line status and a count badge per tool: 6 classes, 7 people, 2 overrides this week), with the active tool in a wide reeded-glass panel on the right under a serif title and one-line description. Starts on History. On a phone the rail becomes a scrolling row of chips.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="03-dashboard.html" title="Open 03 · Desk Dashboard">
+      <img src="thumbs/03-dashboard-phone.png" alt="">
+    </a>
+    <a class="desk" href="03-dashboard.html" title="Desktop view">
+      <img src="thumbs/03-dashboard-desktop.png" alt="">
+    </a>
+    <figcaption><b>03 · Desk Dashboard</b><span>Lands on a dashboard of glass cards: a reeded Today card (23 bookings and 4 walk-ins today, overrides and cancellations this week), the three latest History items, and a quick-action card for each tool with a short description and a maroon button. Choosing a tool opens it in one large glass panel with a Dashboard back link. On a phone the cards stack.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="04-split-view.html" title="Open 04 · Split View">
+      <img src="thumbs/04-split-view-phone.png" alt="">
+    </a>
+    <a class="desk" href="04-split-view.html" title="Desktop view">
+      <img src="thumbs/04-split-view-desktop.png" alt="">
+    </a>
+    <figcaption><b>04 · Split View</b><span>Master–detail. A compact glass segmented control picks the tool; a reeded-glass column lists its items (import rows, classes, people, history entries, or the dates a new class will create) and a glass panel on the right edits the selected one: import row problems and results, a class's remaining dates with View/Cancel, a person's role plus the overrides that involve them, a history entry's full reason and broken rules, or the Add form. On the phone the list comes first and the detail opens as a bottom sheet. Starts on Import with the preview loaded.</span></figcaption>
+  </figure>
+  <figure>
+    <a class="phone" href="05-dock.html" title="Open 05 · Tool Dock">
+      <img src="thumbs/05-dock-phone.png" alt="">
+    </a>
+    <a class="desk" href="05-dock.html" title="Desktop view">
+      <img src="thumbs/05-dock-desktop.png" alt="">
+    </a>
+    <figcaption><b>05 · Tool Dock</b><span>Mirrors the calendar's phone layout: each tool lives in one big reeded-glass card with a large serif section title, and a floating frosted dock at the bottom holds five round tool buttons with a sliding lens, like the pod ring switcher. On desktop the dock becomes a wide glass pill under the header and the card splits into two columns where it helps: the Add form beside a live summary with a ten-week date grid (conflicts marked), people beside a roles key, history beside 30-day counts. Starts on Add; pressing Add reaches the conflicts state.</span></figcaption>
+  </figure></div>
+<footer>Static mockups in design/explore5/ (calendar rounds: design/explore/ … explore4/). Regenerate: node design/explore5/shoot.mjs && node design/explore5/make-index.mjs</footer>
+</body></html>
