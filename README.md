@@ -40,8 +40,10 @@ Pod Booker puts one live calendar in front of everyone.
 | Add classes and recurring sessions (expanded to dated bookings) | | | ✓ |
 | Import classes from a Registrar export (.xlsx/.csv) | | | ✓ |
 | Cancel any booking, one date or "this and later" of a series (with a reason) | | | ✓ |
-| History of cancellations and overrides (who, when, why) | | | ✓ |
+| Move a booking to another time or space (with a reason; the person is told) | | | ✓ |
+| History of cancellations, moves and overrides (who, when, why) | | | ✓ |
 | See who cancelled your booking and why | ✓ | ✓ | ✓ |
+| Notices (bell): staff cancelled, moved or made a booking for you; cancel from the notice | ✓ | ✓ | ✓ |
 | Change people's roles | | | ✓ |
 
 **Booking rules** (enforced in the database): Monday–Friday, 8:30 AM–5:00 PM, America/Chicago;
@@ -111,11 +113,12 @@ Supabase Realtime ──► every open calendar refetches that day
   a profile sees an empty calendar and can't book.
 - **No direct writes.** Signed-in users can only `SELECT`, and RLS limits that to their own rows
   (staff: all rows). Every write goes through a `SECURITY DEFINER` function (`create_booking`,
-  `cancel_booking`, `staff_walkin`, `create_series`, `cancel_series`, `set_user_role`) that checks the
+  `cancel_booking`, `staff_walkin`, `staff_move_booking`, `create_series`, `cancel_series`, `set_user_role`) that checks the
   caller's role and the booking rules in one place. Anonymous users get nothing.
 - **Accountability.** Every cancellation records who, when and why (`cancelled_by`, `cancelled_at`,
-  `cancel_reason`), and cancellations and staff overrides go into `booking_changes`, a history only
-  staff can read. Staff booking for someone get that person's rules checked
+  `cancel_reason`), and cancellations, moves and staff overrides go into `booking_changes`, a history only
+  staff can read. The person affected gets an in-app notice, written by the database (triggers and
+  `staff_move_booking`), never by the browser; notices say "by staff" and never name who. Staff booking for someone get that person's rules checked
   (`booking_policy_check`); the database refuses a booking that breaks them unless staff confirm the
   override, so the warning can't be skipped by calling the API directly.
 - **No double-booking.** A Postgres exclusion constraint (`btree_gist`, `space_id WITH =, during WITH &&`,
@@ -146,6 +149,8 @@ falls back to refreshing every 15 s while the live connection is down.
   title, booked_for, booked_by, series_id, status active|cancelled, cancelled_by, cancelled_at, cancel_reason)`
 - `booking_changes(booking_id, action cancel|override|move, reason, details, changed_by, changed_at)`:
   staff-only history
+- `notifications(user_id, kind cancelled|moved|booked_for_you, booking_id, space_name, starts_at,
+  ends_at, reason, details, created_at, read_at)`: each person reads only their own
 - `calendar_days(day, kind closed|staff_only|note, label)`: holidays, breaks, finals week and
   reading days, seeded from the 2026–27 academic calendar
 
@@ -154,11 +159,11 @@ constraint keeps working and a series can be cancelled by id.
 
 ## Tests
 
-`supabase/tests/01_rls_and_rules.sql`: about 95 SQL assertions run as anonymous, each role, and a
+`supabase/tests/01_rls_and_rules.sql`: about 115 SQL assertions run as anonymous, each role, and a
 user with no profile: the uchicago.edu check, RLS on every table, the privacy of `calendar_public`,
 every booking rule, the overlap constraint, series conflicts, closed and finals-week days,
-quarter-hour rules, the Registrar import, role changes, cancellation records, staff overrides and
-walk-in rules, and that broadcast
+quarter-hour rules, the Registrar import, role changes, cancellation records, staff overrides,
+walk-in rules, staff moves and notices, and that broadcast
 payloads contain no names. It runs inside a transaction that is rolled back, so it never changes
 real data.
 
@@ -229,8 +234,8 @@ PLAN-v1.md            v1 plan: decisions, schema, RLS design, schedule
 short-screen support, CLC branding); instructor booking limits; who cancelled and why, with a
 staff-only history; staff overrides that are never blind; walk-ins that count toward limits, are for
 today only and end on a half hour; door QR codes; a branded sign-in page; the person's role in the
-header; each pod's own photo; staff tools in the same glass look.
+header; each pod's own photo; staff tools in the same glass look; staff moves with a reason, and
+in-app notices when staff cancel, move or make a booking for someone.
 
-**Next** (see `PLAN.md`): staff move a booking with a reason and notify the person; instructor
-priority; a staff-only warnings log and blocking; account hygiene; a Staff tools tab for next year's
+**Next** (see `PLAN.md`): instructor priority; clearing old notices; a staff-only warnings log and blocking; account hygiene; a Staff tools tab for next year's
 closed days; usage tracking. The v1 plan is in `PLAN-v1.md`.

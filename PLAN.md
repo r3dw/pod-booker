@@ -13,11 +13,13 @@ Items are listed in priority order (the visual revamp's place can move). Each da
 including walk-in rules), item 3 (visual revamp) and the after-5 PM notice from item 9.
 Also done (Nov 29): item 11 (role shown, room QR codes, branded sign-in, staff tools in the v2 look),
 pod photos, the past-time notice, and the demo script (`docs/DEMO.md`).
-Still open, likely after the fair: items 2, 4, 5, 6, 7, 8 and the rest of 9.
+**Status (Nov 30):** item 2 done (in-app notices for cancelled, moved and booked-for-you
+bookings, and staff moves), built on the `notices` branch and merged before the fair. Also fixed:
+the phone timeline's hour labels in the afternoon layout.
+Still open, after the fair: items 4, 5, 6, 7, 8 and the rest of 9.
 
-**Order after the fair (decided Nov 29):**
-1. Item 2: staff move a booking with a reason, and notify the person. **In-app notifications only
-   for now** (no email service).
+**Order after the fair (decided Nov 29; item 2 moved up and done Nov 30):**
+1. ~~Item 2: staff move a booking with a reason, and notify the person (in-app only).~~ *(done Nov 30)*
 2. Item 4: warnings log and blocking.
 3. Item 5: instructor priority (rule to be defined; builds on item 2's move + notify).
 4. Item 8: usage tracking (after a few weeks of real use; feeds the before/after tally).
@@ -47,8 +49,26 @@ and staff can cancel anything, including past bookings.
 - In the app, staff see "Cancelled by … on …: reason" in booking details and under My bookings →
   Past & cancelled.
 
-## 2. Move or cancel with a reason, and notify the person
+## 2. Move or cancel with a reason, and notify the person *(done Nov 30)*
 
+*Built:* a `notifications` table (each person reads only their own) and a bell with an unread
+count, a toast you can tap, and a Notices sheet. Three kinds:
+- **Cancelled** (phase A): a trigger on `bookings` sends one whenever someone else cancels your
+  booking, with the reason. Notices say "by staff" and never name who.
+- **Moved** (phase B): staff use **Move…** in booking details (new space and/or time, reason
+  required, the person's rules checked for the new slot with the same override as booking). The
+  move applies right away and is logged in History; the notice shows Now / Was, "See the new time"
+  and "Cancel booking instead".
+- **Booked for you** (phase C): a trigger sends one when staff reserve a space on someone's behalf
+  (not walk-ins, classes or sessions), with "View that day" and "Cancel booking".
+Migrations `20261201000000_notifications.sql`, `20261201010000_staff_move_booking.sql`,
+`20261201020000_booked_for_you.sql`.
+
+*Later:* clearing notices. Today the sheet shows the latest 30, and notices older than 90 days
+are deleted only when a new cancelled/booked-for-you notice is created for that person. Ideas: a
+"Clear read" button, and a nightly cleanup (pg_cron) so the 90-day rule applies to everyone.
+
+*Original plan:*
 - `staff_move_booking`: changes the time and/or space. The overlap constraint checks the new slot
   automatically. Each move writes to `booking_changes`.
 - Notify the person: an in-app `notifications` table, shown on their next sign-in.
@@ -204,7 +224,7 @@ taken by hand.
 
 ## Open questions
 
-1. Email notifications (Resend) or in-app only?
+1. ~~Email notifications (Resend) or in-app only?~~ In-app only for now (Nov 29).
 2. What exactly should instructor priority do?
 3. Should students and instructors also have to give a cancellation reason, or only staff?
 4. Visual revamp: which style direction, after the exploration round?

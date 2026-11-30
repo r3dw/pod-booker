@@ -1,8 +1,8 @@
 "use client";
 
-// In-app notices (PLAN.md item 2, phase A): "Your booking was cancelled" when someone else (staff)
-// cancels a booking for you. Rows are written by a database trigger; each person reads only their
-// own (RLS). The list refreshes whenever the calendar reloads, which already happens on every
+// In-app notices (PLAN.md item 2): staff cancelled (phase A), moved (phase B) or made (phase C) a
+// booking for you. Rows are written by the database (triggers / staff_move_booking); each person
+// reads only their own (RLS). The list refreshes whenever the calendar reloads, which already happens on every
 // live "booking changed" broadcast, so new notices show up within about a second.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -95,8 +95,8 @@ export function NoticesSheet({
   onClose: () => void;
   /** Go to the booking's day and space (for moved: the new ones). */
   onView: (day: string, spaceName: string) => void;
-  /** "Cancel booking instead" on a moved booking; resolves to an error message or null. */
-  onCancelBooking: (bookingId: string) => Promise<string | null>;
+  /** Cancel a moved or booked-for-you booking from its notice; resolves to an error message or null. */
+  onCancelBooking: (bookingId: string, kind: Notice["kind"]) => Promise<string | null>;
 }) {
   const [confirm, setConfirm] = useState<number | null>(null);
   const [done, setDone] = useState<Record<number, string>>({});
@@ -118,7 +118,7 @@ export function NoticesSheet({
           </button>
         </div>
         {notices.length === 0 ? (
-          <p className="py-6 text-center text-sm text-zinc-600">No notices. If staff ever cancel or move one of your bookings, you’ll see it here.</p>
+          <p className="py-6 text-center text-sm text-zinc-600">No notices. If staff ever book, move or cancel a booking for you, you’ll see it here.</p>
         ) : (
           <ul className="space-y-2">
             {notices.map((n) => {
@@ -152,8 +152,8 @@ export function NoticesSheet({
                     >
                       {n.kind === "moved" ? "See the new time →" : "View that day →"}
                     </button>
-                    {/* Moved: the new time stands unless the person cancels (the move happens right away). */}
-                    {n.kind === "moved" && n.booking_id && new Date(n.ends_at).getTime() > openedAt && !done[n.id] && (
+                    {/* Moved / booked for you: the booking stands unless the person cancels it. */}
+                    {n.kind !== "cancelled" && n.booking_id && new Date(n.ends_at).getTime() > openedAt && !done[n.id] && (
                       confirm === n.id ? (
                         <span className="flex items-center gap-2 text-sm">
                           Cancel this booking?
@@ -162,7 +162,7 @@ export function NoticesSheet({
                             disabled={busy}
                             onClick={async () => {
                               setBusy(true);
-                              const err = await onCancelBooking(n.booking_id!);
+                              const err = await onCancelBooking(n.booking_id!, n.kind);
                               setBusy(false);
                               setConfirm(null);
                               setDone((d) => ({ ...d, [n.id]: err ?? "Booking cancelled." }));
@@ -176,7 +176,7 @@ export function NoticesSheet({
                         </span>
                       ) : (
                         <button className="text-sm font-semibold text-zinc-700 hover:underline" onClick={() => setConfirm(n.id)}>
-                          Cancel booking instead
+                          {n.kind === "moved" ? "Cancel booking instead" : "Cancel booking"}
                         </button>
                       )
                     )}

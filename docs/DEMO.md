@@ -1,6 +1,6 @@
 # Pod Booker: project fair demo (Dec 1)
 
-About 5–6 minutes, plus questions. Focus: **Systems** (rules and privacy enforced in the database,
+About 6–7 minutes, plus questions. Focus: **Systems** (rules and privacy enforced in the database,
 live updates without leaking names).
 
 ## Setup (before visitors arrive)
@@ -48,22 +48,29 @@ front desk. Instructors filled out a form that took a day. Paper schedules on th
   API directly gets the same refusal. Every write goes through checked database functions; tables are
   read-only to users (row-level security).
 
-### 5. Staff can override, but never blindly (60 s), laptop
+### 5. Staff move it, and the student is told (75 s), laptop + phone
+- On the laptop, open the student's booking → **Move…** → pick another pod or time → a **reason is
+  required** ("Room needed for an exam") → **Move booking**.
+- On the phone, within about a second: a toast **"Your booking was moved: Pod … Tap to see it."** →
+  the **Notices** sheet shows **Now** and **Was**, the reason, "See the new time →" (jumps to the new
+  day and room) and **Cancel booking instead**. It says "by staff" and never names who.
+- Staff cancelling someone's booking works the same way (reason required, "Your booking was
+  cancelled" notice), and so does booking for someone ("A booking was made for you").
+- **Systems point:** notices are written by the database (a trigger and the move function), not by
+  the browser, so every path sends one; each person can read only their own.
+
+### 6. Staff can override, but never blindly (45 s), laptop
 - Pod 215 → **+ Walk-in now**, choose the same student → the sheet lists the broken rule ("Already has
   1 upcoming booking…") and requires **Book anyway** (optional note: "Exam week exception").
   The walk-in ends on a half hour.
-- Open the student's original booking → **Cancel booking** → a **reason is required** ("Room needed
-  for an exam").
-- **Staff tools → History**: the override and the cancellation, with who, when and why.
-- On the phone: **My bookings → Past & cancelled** shows "cancelled by staff · Reason: Room needed for
-  an exam".
+- **Staff tools → History**: the move and the override, with who, when and why.
 
-### 6. Under the hood (60 s), README or laptop
+### 7. Under the hood (60 s), README or laptop
 - Next.js on Vercel, Clerk for sign-in (email code), Supabase Postgres + Realtime. All free tiers.
 - Clerk's signed token goes straight to Postgres; profiles are created only for `@uchicago.edu`.
 - Roles live in the database; only staff can promote.
-- **~95 SQL tests** run as anonymous, each role, and a user with no profile, inside a rolled-back
-  transaction: privacy, every booking rule, overrides, the overlap constraint.
+- **~115 SQL tests** run as anonymous, each role, and a user with no profile, inside a rolled-back
+  transaction: privacy, every booking rule, overrides, moves and notices, the overlap constraint.
 - Design: 4 rounds, 50 mockups (`design/`), chosen with CLC branding and the building's curves and
   sliding glass doors.
 

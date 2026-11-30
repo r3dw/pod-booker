@@ -735,8 +735,9 @@ export default function DayView({
           notices={notices}
           onClose={() => setNoticesOpen(false)}
           onView={viewBooking}
-          onCancelBooking={async (id) => {
-            const { error } = await supabase.rpc("cancel_booking", { p_id: id, p_reason: "Didn't want the new time" });
+          onCancelBooking={async (id, kind) => {
+            const reason = kind === "moved" ? "Didn't want the new time" : "Didn't need the booking staff made";
+            const { error } = await supabase.rpc("cancel_booking", { p_id: id, p_reason: reason });
             if (error) return error.message;
             load(day);
             return null;

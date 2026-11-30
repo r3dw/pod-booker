@@ -374,18 +374,24 @@ select tests.ok((select cancel_reason = 'Student asked to move it' from public.b
 
 -- In-app notices: staff cancelled t_sa's booking above (with a reason); t_sa cancelled one of
 -- their own earlier, which must not create a notice.
-select tests.ok((select count(*) = 1 from public.notifications), 'a student gets one notice: the cancellation by staff, not their own');
+select tests.ok((select count(*) = 1 from public.notifications where kind = 'cancelled'), 'a student gets one notice: the cancellation by staff, not their own');
 select tests.ok((select kind = 'cancelled' and space_name = 'Pod 215' and reason = 'Student asked to move it' and read_at is null
-                 from public.notifications),
+                 from public.notifications where kind = 'cancelled'),
                 'the notice has the space, the reason, and is unread');
+-- Phase C: staff made that booking for t_sa (the override above); t_sa's own bookings send nothing.
+select tests.ok((select count(*) = 1 and bool_and(booking_id = :'override_id' and space_name = 'Pod 215' and starts_at = tests.at(16))
+                 from public.notifications where kind = 'booked_for_you'),
+                'a booking staff make for a student sends one "booked for you" notice; booking for yourself sends none');
 select tests.fails($$insert into public.notifications (user_id, kind, space_name, starts_at, ends_at)
                      values ('t_sa', 'cancelled', 'Pod 206', now(), now())$$,
                    'permission denied', 'nobody can write notices directly');
-select tests.ok(public.mark_notifications_read() = 1, 'mark own notices read');
-select tests.ok((select read_at is not null from public.notifications), 'the notice is now read');
+select tests.ok(public.mark_notifications_read() = 2, 'mark own notices read');
+select tests.ok((select bool_and(read_at is not null) from public.notifications), 'the notices are now read');
 select tests.login('t_sb');
 select tests.ok((select count(*) = 0 from public.notifications where user_id = 't_sa'), 'students cannot see other people''s notices');
-select tests.ok(public.mark_notifications_read() = 0, 'marking read never touches other people''s notices');
+select tests.ok((select count(*) = 1 from public.notifications where kind = 'booked_for_you' and booking_id = :'onbehalf_id'),
+                'the staff booking made for t_sb sent them a "booked for you" notice');
+select tests.ok(public.mark_notifications_read() = 1, 'marking read touches only your own notices');
 
 -- Staff move a booking (phase B). t_sb's booking was made by staff: Pod 207, 1–2 PM on tests.day().
 -- (Moves below pass the override where an open-hours walk-in for t_sb could also count.)
@@ -421,6 +427,8 @@ reset role;
 insert into public.profiles (id, email, role) values ('t_sc', 'sc@uchicago.edu', 'student');
 insert into public.bookings (space_id, starts_at, ends_at, kind, booked_for, booked_by)
   values (5, tests.at(16), tests.at(16, 30), 'walkin', 't_sc', 't_staff');
+select tests.ok(not exists (select 1 from public.notifications where user_id = 't_sc'),
+                'walk-ins don''t send a "booked for you" notice');
 set local role authenticated;
 select tests.login('t_staff');
 select tests.ok((select bool_or(v ~* 'upcoming booking')
