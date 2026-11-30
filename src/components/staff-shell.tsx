@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { UserButton } from "@clerk/nextjs";
+import { LiveStatus } from "./live-status";
 import "./staff.css";
 
 /** Staff tools page frame: the calendar's header bar, a "← Calendar" link and the title. */
@@ -17,9 +18,9 @@ export function StaffShell({ children, demo }: { children: ReactNode; demo?: boo
             <span className="brandsep" aria-hidden="true" />
             <div className="app-name">
               Pod Booker
+              {/* Connection and environment, like the calendar (the title below already says Staff tools). */}
               <small>
-                <span className="staff-dot" aria-hidden="true" />
-                Staff tools{demo ? " · demo" : ""}
+                <LiveStatus demo={demo} />
               </small>
             </div>
             <div className="top-r">

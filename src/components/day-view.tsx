@@ -4,8 +4,8 @@ import type React from "react";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useSupabase } from "@/lib/supabase-browser";
+import { connText, envTag as envTagFor, useLiveChannel } from "@/lib/live";
 import {
   CLOSE,
   OPEN,
@@ -80,8 +80,6 @@ export default function DayView({
   const [slots, setSlots] = useState<Slot[]>(demo?.slots ?? []);
   const [loadedDay, setLoadedDay] = useState<string | null>(demo ? (initialDay ?? null) : null);
   const [error, setError] = useState<string | null>(null);
-  const [conn, setConn] = useState<"connecting" | "live" | "retrying">("connecting");
-  const live = conn === "live" || !!demo;
   const [selection, setSelection] = useState<Selection | null>(null);
   const [photoSpace, setPhotoSpace] = useState<Space | null>(null);
   const [mineOpen, setMineOpen] = useState(false);
@@ -177,68 +175,13 @@ export default function DayView({
     loadRef.current = load;
   }, [day, load]);
 
-  useEffect(() => {
-    if (!ready) return;
-    let disposed = false;
-    let current: RealtimeChannel | null = null;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let attempt = 0;
-    let connecting = false;
-
-    const connect = async () => {
-      if (connecting) return;
-      connecting = true;
-      // Store a fresh Clerk token before joining, or the join can race the token and be refused.
-      try {
-        await supabase.realtime.setAuth();
-      } catch (e) {
-        console.warn("[realtime] could not get a token:", e);
-      }
-      connecting = false;
-      if (disposed) return;
-      const channel = supabase
-        .channel("calendar", { config: { private: true } })
-        .on("broadcast", { event: "booking_changed" }, ({ payload }) => {
-          if (payload?.day === dayRef.current) loadRef.current(dayRef.current);
-        });
-      current = channel;
-      channel.subscribe((status, err) => {
-        if (disposed || channel !== current) return;
-        if (status === "SUBSCRIBED") {
-          attempt = 0;
-          setConn("live");
-          loadRef.current(dayRef.current);
-          return;
-        }
-        console.warn(`[realtime] ${status}${err ? `: ${err.message}` : ""}`);
-        setConn("retrying");
-        current = null;
-        supabase.removeChannel(channel);
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(connect, [1_000, 5_000, 10_000, 30_000][Math.min(attempt++, 3)]);
-      });
-    };
-    connect();
-
-    const onReturn = () => {
-      if (document.visibilityState !== "visible") return;
-      loadRef.current(dayRef.current);
-      if (!current && !connecting) {
-        clearTimeout(retryTimer);
-        attempt = 0;
-        connect();
-      }
-    };
-    window.addEventListener("focus", onReturn);
-    document.addEventListener("visibilitychange", onReturn);
-    return () => {
-      disposed = true;
-      clearTimeout(retryTimer);
-      window.removeEventListener("focus", onReturn);
-      document.removeEventListener("visibilitychange", onReturn);
-      if (current) supabase.removeChannel(current);
-    };
-  }, [ready, supabase]);
+  const conn = useLiveChannel(supabase, ready, {
+    onChange: (d) => {
+      if (d === dayRef.current) loadRef.current(dayRef.current);
+    },
+    onResync: () => loadRef.current(dayRef.current),
+  });
+  const live = conn === "live" || !!demo;
 
   // Fallback while the live connection is down.
   useEffect(() => {
@@ -262,16 +205,8 @@ export default function DayView({
   const qrBlocked = qrSpace && qrIndex < 0 && !qrDismissed ? qrSpace : null;
 
   const today = demo ? (initialDay ?? todayChicago()) : todayChicago();
-  // Which copy of the app this is, so development pages are easy to tell apart.
-  const envTag = demo
-    ? "Demo"
-    : process.env.NODE_ENV === "development"
-      ? "Local"
-      : process.env.NEXT_PUBLIC_VERCEL_ENV === "preview"
-        ? "Preview"
-        : null;
-  const envTitle =
-    envTag === "Demo" ? "Sample data, nothing is saved" : envTag === "Local" ? "Local dev server" : envTag === "Preview" ? "Vercel preview deployment" : undefined;
+  const env = envTagFor(!!demo);
+  const status = connText(live ? "live" : conn);
   const nowM = nowFor(day, today, now);
   const isToday = day === today;
   const inHours = isToday && nowM > OPEN && nowM < CLOSE;
@@ -486,15 +421,12 @@ export default function DayView({
               Pod Booker
               <small>
                 {/* Connection: the word alone, in its color. */}
-                <span
-                  className={live ? "conn-live" : conn === "connecting" ? "conn-wait" : "conn-down"}
-                  title={live ? "Changes appear instantly" : conn === "connecting" ? "Connecting to live updates…" : "Live connection lost; refreshing every 15 seconds"}
-                >
-                  {live ? "Live" : conn === "connecting" ? "Connecting" : "Reconnecting"}
+                <span className={status.cls} title={status.title}>
+                  {status.word}
                 </span>
-                {envTag && (
-                  <span className={`env env-${envTag.toLowerCase()}`} title={envTitle}>
-                    {envTag}
+                {env && (
+                  <span className={`env env-${env.tag.toLowerCase()}`} title={env.title}>
+                    {env.tag}
                   </span>
                 )}
               </small>
