@@ -166,7 +166,7 @@
 .pbs .rolebox { display: flex; flex-direction: column; gap: 3px; }
 .pbs .lockn { font-size: 12px; color: var(--ink-3); display: flex; gap: 4px; align-items: center; }
 .pbs .rulenote { font-size: 13px; color: var(--ink-3); padding: 12px 4px 0; }
-.pbs .hrow { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 170px; gap: 18px; padding: 16px 18px; }
+.pbs .hrow { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 220px); gap: 18px; padding: 16px 18px; }
 .pbs .hwhat { font-weight: 650; font-size: 15.5px; margin-top: 7px; }
 .pbs .hwhat span { font-weight: 500; color: var(--ink-2); }
 .pbs .hwhen { font-size: 13.5px; color: var(--ink-2); margin-top: 2px; font-variant-numeric: tabular-nums; }
@@ -246,3 +246,6 @@
   .pbs .panel { border-radius: 26px; padding: 18px 14px 22px; min-height: 0; }
   .pbs .panel .tool-h h2 { font-size: 27px; }
 }
+
+/* Long emails (names fall back to email) wrap instead of running out of the panel. */
+.pbs .hwhat, .pbs .hby, .pbs .hby b, .pbs .pn, .pbs .st, .pbs table.imp .t1 { overflow-wrap: anywhere; min-width: 0; }
