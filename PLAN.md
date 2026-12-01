@@ -162,6 +162,11 @@ taken by hand.
 
 ## 6. Account hygiene *(from the Nov 17 security review; deferred until after v2)*
 
+*Partly done Dec 1 (security pass, `docs/Security_Pass.md`):* a person whose sign-in token email no
+longer matches their `@uchicago.edu` profile now gets no role, so leaving UChicago or switching to a
+non-UChicago email ends access everywhere. Bookings are also rate limited (20 new per hour for
+students and instructors). The items below are still open.
+
 - **Re-sign-up lockout:** `profiles.email` is unique, so someone deleted in Clerk and signed up
   again gets a new Clerk id, and profile creation fails. Fix: let `ensure_profile` move the
   existing profile (role, bookings) to the new id when the verified email matches.

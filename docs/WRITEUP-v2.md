@@ -96,7 +96,7 @@ Four rounds of static mockups (50 in `design/`), each round narrowing on the use
 
 ## Testing
 
-- **SQL tests:** about 115 assertions run as anonymous, each role, and a user without a profile, inside
+- **SQL tests:** about 125 assertions run as anonymous, each role, and a user without a profile, inside
   a rolled-back transaction. v2 added checks for cancellation records, the History's privacy, the
   policy check, overrides (refused without, logged with), staff-made bookings counting toward limits,
   walk-ins counting and being today-only, walk-in ends on the half hour (that one runs during open

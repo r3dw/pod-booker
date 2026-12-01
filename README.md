@@ -161,7 +161,7 @@ constraint keeps working and a series can be cancelled by id.
 
 ## Tests
 
-`supabase/tests/01_rls_and_rules.sql`: about 115 SQL assertions run as anonymous, each role, and a
+`supabase/tests/01_rls_and_rules.sql`: about 125 SQL assertions run as anonymous, each role, and a
 user with no profile: the uchicago.edu check, RLS on every table, the privacy of `calendar_public`,
 every booking rule, the overlap constraint, series conflicts, closed and finals-week days,
 quarter-hour rules, the Registrar import, role changes, cancellation records, staff overrides,

@@ -42,9 +42,13 @@ create function tests.nth_day(n int) returns date language sql stable as $$
 $$;
 
 -- Act as a signed-in Clerk user (what the Supabase Clerk integration does per request).
-create function tests.login(sub text, email text default null) returns void language sql as $$
+-- Like a real Clerk token, the email claim is the person's email: when none is given, it's taken
+-- from their profile (SECURITY DEFINER so it can read profiles whatever role is active).
+create function tests.login(sub text, email text default null) returns void
+language sql security definer set search_path = '' as $$
   select set_config('request.jwt.claims',
-    json_build_object('sub', sub, 'role', 'authenticated', 'email', email)::text, true)
+    json_build_object('sub', sub, 'role', 'authenticated',
+                      'email', coalesce(email, (select p.email from public.profiles p where p.id = sub)))::text, true)
 $$;
 
 create function tests.ok(cond boolean, msg text) returns void language plpgsql as $$
@@ -440,6 +444,41 @@ select tests.fails($$select public.create_booking(4::smallint, tests.at(9, 0, te
 select tests.login('t_sc');
 select tests.fails($$select public.create_booking(6::smallint, tests.at(9, 0, tests.nth_day(4)), tests.at(9, 30, tests.nth_day(4)))$$,
                    'already have an upcoming', 'a student with a walk-in can''t book another');
+
+-- Security pass finding 1: a role only while the token's email still matches the profile
+-- (someone who left UChicago, or whose Clerk email is no longer @uchicago.edu, gets nothing).
+select tests.login('t_sa', 'sa@gmail.com');
+select tests.ok((select count(*) = 0 from public.calendar_public), 'a token with a non-uchicago email sees an empty calendar');
+select tests.ok((select count(*) = 0 from public.spaces), 'a token with a non-uchicago email reads no spaces');
+select tests.fails($$select public.create_booking(6::smallint, tests.at(15, 0, tests.nth_day(4)), tests.at(15, 30, tests.nth_day(4)))$$,
+                   'no profile', 'a token with a non-uchicago email cannot book');
+select tests.login('t_staff', 'staff@gmail.com');
+select tests.fails($$select public.set_user_role('t_sb', 'staff')$$, 'Only staff', 'a staff profile with a non-uchicago token email loses staff powers');
+select tests.ok((select count(*) = 0 from public.booking_changes), '... and can''t read the change history');
+select tests.login('t_sa', 'other@uchicago.edu');
+select tests.ok((select count(*) = 0 from public.calendar_public), 'a token email that doesn''t match the profile gets no role');
+select tests.login('t_sa', 'SA@UChicago.edu ');
+select tests.ok((select count(*) > 0 from public.calendar_public), 'the email match ignores case and spaces');
+
+-- Security pass finding 4: at most 20 new bookings per person per hour (cancelled ones count).
+reset role;
+insert into public.profiles (id, email, role) values ('t_rl', 'rl@uchicago.edu', 'student');
+set local role authenticated;
+select tests.login('t_rl');
+do $$
+declare v uuid;
+begin
+  for i in 1..20 loop
+    v := public.create_booking(6::smallint, tests.at(15, 0, tests.nth_day(4)), tests.at(15, 30, tests.nth_day(4)));
+    perform public.cancel_booking(v);
+  end loop;
+end $$;
+select tests.ok(true, 'a student can book and cancel 20 times in an hour');
+select tests.fails($$select public.create_booking(6::smallint, tests.at(15, 0, tests.nth_day(4)), tests.at(15, 30, tests.nth_day(4)))$$,
+                   'Too many bookings', 'the 21st booking in an hour is refused');
+select tests.login('t_staff');
+select tests.ok(public.create_booking(6::smallint, tests.at(15, 0, tests.nth_day(4)), tests.at(15, 30, tests.nth_day(4))) is not null,
+                'staff aren''t rate limited (imports and series create many bookings)');
 
 ------------------------------------------------------------------------------
 -- Realtime payload carries no names; raw constraint holds even for the owner

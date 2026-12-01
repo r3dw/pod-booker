@@ -70,7 +70,7 @@ begin;
 select set_config('race.go', '$go', true), set_config('race.slot', '$slot', true), set_config('race.name', '$name', true) \\g /dev/null
 set local role authenticated;
 select set_config('request.jwt.claims',
-  json_build_object('sub', '$who', 'role', 'authenticated', 'email', '$who@uchicago.edu')::text, true) \\g /dev/null
+  json_build_object('sub', '$who', 'role', 'authenticated', 'email', '${who/_/-}@uchicago.edu')::text, true) \\g /dev/null
 do \$\$
 declare
   ts text;

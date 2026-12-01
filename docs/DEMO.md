@@ -114,7 +114,7 @@ front desk. Instructors filled out a form that took a day. Paper schedules on th
 - Next.js on Vercel, Clerk for sign-in (email code), Supabase Postgres + Realtime. All free tiers.
 - Clerk's signed token goes straight to Postgres; profiles are created only for `@uchicago.edu`.
 - Roles live in the database; only staff can promote.
-- **~115 SQL tests** run as anonymous, each role, and a user with no profile, inside a rolled-back
+- **~125 SQL tests** run as anonymous, each role, and a user with no profile, inside a rolled-back
   transaction: privacy, every booking rule, overrides, moves and notices, the overlap constraint.
 - Design: 4 rounds, 50 mockups (`design/`), chosen with CLC branding and the building's curves and
   sliding glass doors.
