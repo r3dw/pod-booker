@@ -220,7 +220,8 @@
   .pb .track, .pb .dock { display: none; }
   .pb .desk { display: flex; flex-direction: column; flex: 1; min-height: 0; width: calc(100% - 48px); max-width: 1352px; margin: 6px auto 16px; border-radius: 30px; padding: 16px 18px 14px; }
   .pb .dgrid { display: grid; grid-template-columns: 50px repeat(var(--cols), minmax(0, 1fr)); column-gap: 10px; }
-  .pb .dhead { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px; min-width: 0; display: flex; flex-direction: column; }
+  .pb .dhead { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+  .pb .dhead .kk-word { display: none; }
   .pb .dhead .kk { white-space: nowrap; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); display: flex; justify-content: space-between; gap: 6px; overflow: hidden; }
   .pb .dhead .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
   .pb .dhead .n { font-family: var(--serif); font-size: 26px; line-height: 1; font-weight: 400; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: lining-nums; text-align: left; }
@@ -285,3 +286,16 @@
 @keyframes pb-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (min-width: 1024px) { .pb-toast { bottom: 32px; } }
 @media (prefers-reduced-motion: reduce) { .pb-toast { animation: none; } }
+
+/* Narrow desktop columns (about 1024–1200 px wide windows): "Room 213" plus its ring doesn't fit.
+   The word moves up into the small line, the name becomes the number, and the small line becomes
+   two lines in every column, so all six headers keep the same height and stay aligned:
+     ROOM        8 SEATS   (justified, like the one-line header at wider widths)
+     INSTR. + STAFF        (left-aligned, under the room word)
+   All columns are the same width, so they switch together. */
+@container (max-width: 175px) {
+  .pb .dhead .n-word { display: none; }
+  .pb .dhead .kk { flex-direction: column; gap: 1px; }
+  .pb .dhead .kk-a { display: flex; justify-content: space-between; gap: 6px; }
+  .pb .dhead .kk-word { display: inline; }
+}

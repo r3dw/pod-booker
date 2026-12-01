@@ -297,11 +297,23 @@ export default function DayView({
     const btns = [...pill.querySelectorAll<HTMLElement>(".sw")];
     // Hidden on desktop (display: none): nothing to place.
     if (cards.length < 1 || btns.length !== cards.length || track.offsetParent === null || !track.clientWidth) return;
-    const stride = cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1;
-    const center = track.scrollLeft + track.clientWidth / 2;
-    const c0 = cards[0].offsetLeft + cards[0].offsetWidth / 2;
-    const raw = stride > 0 ? (center - c0) / stride : 0;
-    const p = Number.isFinite(raw) ? Math.max(0, Math.min(cards.length - 1, raw)) : 0;
+    // Where the track stops for each card: centered, except near the ends, where it can't scroll
+    // far enough (wide windows show two cards there). Position the lens between those real stops,
+    // so it sits exactly on 206 at the far left and on 216 at the far right.
+    const max = Math.max(0, track.scrollWidth - track.clientWidth);
+    const stops = cards.map((c) => Math.min(max, Math.max(0, c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2)));
+    const x = track.scrollLeft;
+    let p = 0;
+    if (x >= stops[stops.length - 1]) p = stops.length - 1;
+    else
+      for (let i = 0; i < stops.length - 1; i++) {
+        if (x < stops[i + 1]) {
+          const span = stops[i + 1] - stops[i];
+          p = i + (span > 0 ? Math.max(0, x - stops[i]) / span : 0);
+          break;
+        }
+      }
+    if (!Number.isFinite(p)) p = 0;
     const i0 = Math.min(btns.length - 1, Math.floor(p)), i1 = Math.min(btns.length - 1, i0 + 1), f = p - i0;
     lens.style.width = `${btns[i0].offsetWidth}px`;
     lens.style.transform = `translateX(${btns[i0].offsetLeft + (btns[i1].offsetLeft - btns[i0].offsetLeft) * f}px)`;
@@ -603,14 +615,20 @@ export default function DayView({
             <section className="desk glass reeded" aria-label="All spaces" style={{ "--cols": info.length, opacity: loading ? 0.7 : 1 } as React.CSSProperties}>
               <div className="dgrid">
                 <div />
-                {info.map((it) => (
+                {info.map((it) => {
+                  // "Pod 206" → word + number, so narrow columns can show the word in the small line above.
+                  const [, word, num] = it.space.name.match(/^(\D+?)\s+(\d+)$/) ?? [null, null, it.space.name];
+                  return (
                   <div key={it.space.id} className={`dhead${flash === it.space.id ? " flash" : ""}`}>
                     <div className="kk">
-                      <span>{it.space.capacity} seats</span>
+                      <span className="kk-a">{word && <span className="kk-word">{word}</span>}<span>{it.space.capacity} seats</span></span>
                       <span>{bookableText(it.space).replace("Instructors and staff", "Instr. + staff").replace("Anyone can book", "Everyone")}</span>
                     </div>
                     <div className="row">
-                      <button className="n" onClick={() => setPhotoSpace(it.space)} title="Show photo">{it.space.name}</button>
+                      <button className="n" onClick={() => setPhotoSpace(it.space)} title="Show photo" aria-label={`${it.space.name}: show photo`}>
+                        {word && <span className="n-word">{word} </span>}
+                        {num}
+                      </button>
                       <span role="img" aria-label={`${it.space.name}: ${it.ring.sentence}`}>
                         <AvailabilityRing tone={it.ring.tone} minutes={it.ring.minutes} innerText={it.ring.innerText} mine={it.ring.mine} size={44} />
                       </span>
@@ -620,7 +638,8 @@ export default function DayView({
                       <button className="walkin" onClick={() => setSelection({ type: "walkin", space: it.space })}>+ Walk-in now</button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="dgrid-body" ref={measureGrid}>
                 <DeskGrid info={info} H={gridH} nowM={nowM} showNow={inHours} isStaff={isStaff} noBookReason={noBookReason} onFree={openFree} onSlot={openBooking} onPast={onPast} />
