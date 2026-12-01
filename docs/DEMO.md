@@ -79,7 +79,10 @@ front desk. Instructors filled out a form that took a day. Paper schedules on th
 - **4b. Proof, in the terminal** (laptop): `scripts/race-demo.sh`. Two throwaway students call the
   real booking function for the same half hour at the same millisecond. The printout shows both
   pressing Book, one getting it, and the other **waiting** until that booking is saved and then
-  being refused. Then it deletes its test data.
+  being refused. The winning booking then **stays on the calendar for 10 seconds** (with a
+  countdown) so people can see it, and is deleted. Have the staff window open on the slot it
+  prints (usually **Pod 206, Wed, 8:30**) to watch it appear. `scripts/race-demo.sh 30` holds it
+  for 30 s; Ctrl-C ends early and still cleans up.
 - **Systems point:** a Postgres **exclusion constraint** (`space_id =, time range overlaps`, active
   bookings only) makes overlaps impossible. When two inserts collide, Postgres makes the second wait
   for the first to commit, then refuses it. No app code can get around it: moves, imports, staff

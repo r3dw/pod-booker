@@ -3,13 +3,18 @@
 # Shows the exclusion constraint deciding the race: one booking is saved, the other request waits
 # for it and is refused with "That slot was just taken."
 #
-#   scripts/race-demo.sh
+#   scripts/race-demo.sh          # the booking stays on the calendar 10 s, then is deleted
+#   scripts/race-demo.sh 30       # ... 30 s (0 = delete right away)
 #
 # Uses SUPABASE_DB_URL from .env.local (like scripts/db.sh). It creates two throwaway student
 # profiles (race-a / race-b @uchicago.edu), picks the next free half hour in Pod 206 on the next
 # open weekday, races them, prints a timeline, and deletes everything it created (even on error).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# How long the winning booking stays on the live calendar so people can see it.
+HOLD="${1:-10}"
+[[ "$HOLD" =~ ^[0-9]+$ ]] || { echo "Usage: scripts/race-demo.sh [seconds to show the booking, default 10]" >&2; exit 1; }
 
 PSQL="${PSQL:-/opt/homebrew/opt/libpq/bin/psql}"
 DBURL="$(grep '^SUPABASE_DB_URL=' .env.local | cut -d= -f2-)"
@@ -24,6 +29,7 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM   # Ctrl-C exits normally, so the cleanup above still runs
 
 # Pod 206, looked up by name (space ids don't follow room numbers).
 sid="$(q -c "select id from public.spaces where name = 'Pod 206' and active")"
@@ -105,4 +111,13 @@ select format('Result: %s active booking(s) in that slot, held by %s.',
 from public.bookings b
 where b.booked_by in ('race_a', 'race_b') and b.status = 'active';
 SQL
+# Leave the booking on the calendar for a moment (Ctrl-C ends early; cleanup still runs).
+if [ "$HOLD" -gt 0 ]; then
+  echo
+  for ((i = HOLD; i > 0; i--)); do
+    printf '\r%s Removing it in %2ds... ' "The booking is on the calendar ($space, $when)." "$i"
+    sleep 1
+  done
+  printf '\n'
+fi
 echo "(Cleaning up: the test students and their booking are deleted.)"
