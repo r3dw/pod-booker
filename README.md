@@ -67,7 +67,9 @@ reeded sliding-glass doors on the pods, the building's curves, and the CLC color
   morning comes back in miniature (the upcoming part never gets more than 90 px per hour, so the last
   half hour doesn't fill the screen).
 - **Desktop / desk computer:** every space side by side over one time grid, each with its name,
-  ring and status; click any free half hour.
+  ring and status; click any free half hour. Each free half hour shows its own time ("+ 9:30") in
+  every column, not only on the left edge, as a visual aid: nobody has to follow a row across six
+  columns to know what time they're clicking.
 - **Availability ring:** green = free, red = in use, in every theme, and never color alone: free is a
   solid ring with a check, in use is dashed with a clock, and the words and time are always there.
   The arc shows how long that lasts (full ring = 3 hours or more); a star marks a space where you
