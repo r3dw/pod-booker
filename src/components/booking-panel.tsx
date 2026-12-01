@@ -849,12 +849,14 @@ export function PersonPicker({
       <input className={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" />
       {!showResults && <p className="mt-1 text-xs text-zinc-500">Leave empty for {emptyLabel.toLowerCase()}.</p>}
       {showResults && (
-        <ul className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-md border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        // Floats over the Book button (at most 8 matches, then it scrolls), so a long list never
+        // pushes the button off the screen. Picking someone closes it.
+        <ul className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-md border border-zinc-200 bg-white shadow-lg" aria-label="Matching people">
           {results.length === 0 && <li className="px-3 py-2 text-sm text-zinc-500">No matches. They need to sign in once first.</li>}
           {results.map((p) => (
             <li key={p.id}>
               <button
-                className="w-full px-3 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="w-full px-3 py-2 text-left text-sm text-zinc-900 hover:bg-zinc-100"
                 onClick={() => {
                   onChange(p);
                   setQ("");

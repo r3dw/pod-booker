@@ -1,8 +1,16 @@
 @import "tailwindcss";
 
+/* The app is light-only: every screen (calendar, sheets, Staff tools, sign-in) is designed on
+   light glass and sets color-scheme: light. Tailwind's `dark:` classes left over from the
+   starter would otherwise follow the Mac/phone's dark mode and turn form fields and the person
+   search list black inside the light booking sheet. Now they apply only under a `.dark` class,
+   which nothing sets. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -12,16 +20,8 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
-
